@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi, ApiRequestError } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
+import type { FolderBrowseResponse } from '@/types/admin';
 import { Dialog } from '@/components/ui/Dialog';
 import { GhostButton, PrimaryButton, TextInput } from '@/components/ui/Form';
 import { ErrorState, Skeleton } from '@/components/ui/primitives';
@@ -14,13 +15,28 @@ import { IconChevronLeft, IconChevronRight } from '@/components/ui/icons';
  * the folders inside (names only), lets the admin go up, type a path (e.g. a network path) or use a quick pick, and
  * returns the chosen path with "Use this folder". Nothing is created or changed here.
  */
-export function FolderPicker({ start, onPick, onClose }: { start: string; onPick: (path: string) => void; onClose: () => void }) {
+export function FolderPicker({
+  start,
+  onPick,
+  onClose,
+  browse = adminApi.browseFolder,
+  scope = 'admin',
+  title = 'Choose the photo folder',
+}: {
+  start: string;
+  onPick: (path: string) => void;
+  onClose: () => void;
+  /** How the folders are listed (the Settings screen and the Import screen use different endpoints). */
+  browse?: (path: string) => Promise<FolderBrowseResponse>;
+  scope?: string;
+  title?: string;
+}) {
   const [path, setPath] = useState(start.trim());
   const [typed, setTyped] = useState(start.trim());
 
   const listing = useQuery({
-    queryKey: queryKeys.admin.browse(path),
-    queryFn: () => adminApi.browseFolder(path),
+    queryKey: [...queryKeys.admin.browse(path), scope] as const,
+    queryFn: () => browse(path),
     retry: false,
   });
   const go = (next: string) => {
@@ -30,7 +46,7 @@ export function FolderPicker({ start, onPick, onClose }: { start: string; onPick
   const data = listing.data;
 
   return (
-    <Dialog title="Choose the photo folder" subtitle="Folders on this server. Open a folder, then press “Use this folder”." onClose={onClose}>
+    <Dialog title={title} subtitle="Folders on this server. Open a folder, then press “Use this folder”." onClose={onClose}>
       <div className="flex flex-col gap-3">
         {/* Not a <form>: this dialog opens from inside the Settings form, and a nested form is invalid HTML (and Enter would save the settings). */}
         <div className="flex gap-2">

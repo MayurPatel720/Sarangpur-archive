@@ -1,5 +1,14 @@
 import { z, type ZodType } from 'zod';
 import {
+  prasadiPreviewResponseSchema,
+  prasadiStartResponseSchema,
+  prasadiStatusResponseSchema,
+  type PrasadiImportBody,
+  type PrasadiPreviewResponse,
+  type PrasadiStartResponse,
+  type PrasadiStatusResponse,
+} from '@/types/import';
+import {
   activityResponseSchema,
   alertsResponseSchema,
   blocksResponseSchema,
@@ -387,6 +396,17 @@ export const adminApi = {
     getJson<FolderBrowseResponse>('/api/admin/storage/browse?path=' + encodeURIComponent(path), folderBrowseResponseSchema),
   testPhotoFolder: (path: string) =>
     sendJson<FolderTestResponse>('/api/admin/storage/test', 'POST', { path }, folderTestResponseSchema),
+};
+
+export const importApi = {
+  browseFolder: (path: string) =>
+    getJson<FolderBrowseResponse>('/api/import/browse?path=' + encodeURIComponent(path), folderBrowseResponseSchema),
+  previewPrasadi: (body: PrasadiImportBody) =>
+    sendJson<PrasadiPreviewResponse>('/api/import/prasadi/preview', 'POST', body, prasadiPreviewResponseSchema),
+  startPrasadi: (body: PrasadiImportBody) =>
+    sendJson<PrasadiStartResponse>('/api/import/prasadi/start', 'POST', body, prasadiStartResponseSchema),
+  prasadiStatus: (jobId: string) =>
+    getJson<PrasadiStatusResponse>('/api/import/prasadi/status?jobId=' + encodeURIComponent(jobId), prasadiStatusResponseSchema),
 };
 
 export const referenceApi = {

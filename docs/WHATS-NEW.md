@@ -4,6 +4,23 @@ A plain-English guide to the latest changes. No technical knowledge needed.
 
 ---
 
+## New: Import PrasadiApp data (no commands)
+
+| What | Where to find it |
+|---|---|
+| **Import the old PrasadiApp items and photos** by choosing a folder: check what will happen, then press Import. Progress is shown live. | **Register → Import Data** (Prasadi or all-formats view) |
+| **Items per lot:** a big import is split into several lots (for example 500 each) | Import screen, step 1 |
+| **Run it again** on the same folder to add only what is missing, such as photos that failed | Import screen, step 3 |
+
+### Good to know
+
+- The folder must be **on the server** and hold the `.sql` export and an `images` folder. Copy the extracted data there first.
+- Values with no match in the app's lists (a Guru, category or room) are shown before you import and left blank on those items.
+- Photos are saved where **Admin → Settings → Photo Storage** says.
+- You need permission to create and edit lots. The command `npm run db:import-prasadi-sample` still works and does the same thing.
+
+---
+
 ## New today: 24 November 2026
 
 | What | Where to find it |

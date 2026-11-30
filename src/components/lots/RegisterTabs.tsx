@@ -44,6 +44,9 @@ export function RegisterTabs({
   const canLots = me.data ? me.data.grants.includes('lot:view') : false;
   const canProjects = me.data ? me.data.grants.includes('project:view') : false;
   const canCreateProject = me.data ? me.data.grants.includes('project:create') : false;
+  // Bulk import of the old PrasadiApp data: for Prasadi (or the all-formats view) and people who may create and edit lots.
+  const canImport = me.data ? me.data.grants.includes('lot:create') && me.data.grants.includes('lot:edit') : false;
+  const showImport = canImport && (!initialFormat || initialFormat === 'prasadi');
 
   const raw = searchParams.get('tab');
   const tab: RegisterTab = raw === 'projects' ? 'projects' : 'lots';
@@ -91,6 +94,14 @@ export function RegisterTabs({
         <div className="min-w-0 flex-1">
           <Tabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="Register sections" />
         </div>
+        {tab === 'lots' && showImport ? (
+          <Link
+            href="/register/import"
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface px-4 text-[13px] font-semibold text-ink-2 no-underline shadow-control hover:bg-surface-sunken"
+          >
+            Import Data
+          </Link>
+        ) : null}
         {tab === 'lots' ? (
           <Link
             href={scopedHref('/register/new', initialFormat)}

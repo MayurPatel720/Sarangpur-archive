@@ -15,9 +15,10 @@ const SKIP = /^(\$recycle\.bin|system volume information|\.|\$)/i;
 const isWindows = process.platform === 'win32';
 const BACKSLASH = String.fromCharCode(92);
 
-export async function browseFolders(path: string): Promise<FolderBrowseResponse> {
+export async function browseFolders(path: string, opts: { withSuggestions?: boolean } = {}): Promise<FolderBrowseResponse> {
   const cfg = await getStorageConfig();
-  const suggestions = [...new Set([cfg.root, ...cfg.legacyRoots, process.env.MEDIA_ROOT?.trim() ?? ''].filter(Boolean))];
+  // Quick picks name the photo folders, so they are only offered where the caller manages settings.
+  const suggestions = opts.withSuggestions === false ? [] : [...new Set([cfg.root, ...cfg.legacyRoots, process.env.MEDIA_ROOT?.trim() ?? ''].filter(Boolean))];
   const server = describeServer();
   const wanted = path.trim();
 
