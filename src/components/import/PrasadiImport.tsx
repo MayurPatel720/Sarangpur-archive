@@ -78,12 +78,33 @@ export function PrasadiImport() {
   const [folder, setFolder] = useState('');
   const [perLot, setPerLot] = useState('500');
   const [browsing, setBrowsing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [onCloudHost, setOnCloudHost] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
 
   const perLotNumber = /^\d+$/.test(perLot.trim()) ? Number(perLot) : NaN;
   const perLotError = Number.isInteger(perLotNumber) && perLotNumber <= 5000 ? null : 'Enter a whole number from 0 to 5000 (0 puts everything in one lot).';
   const canRun = Boolean(me.data?.grants.includes('lot:create') && me.data?.grants.includes('lot:edit'));
+
+  /** Browse: the Windows folder window when this is your own PC; otherwise the in-app folder list (not on the online copy). */
+  const browse = async () => {
+    setPicking(true);
+    try {
+      const r = await importApi.pickFolder({ title: 'Choose the data folder', start: folder });
+      if (r.status === 'picked') {
+        setFolder(r.path);
+        preview.reset();
+      } else if (r.status === 'unavailable') {
+        if (r.reason === 'hosted') setOnCloudHost(true);
+        else setBrowsing(true);
+      }
+    } catch {
+      setBrowsing(true);
+    } finally {
+      setPicking(false);
+    }
+  };
 
   const preview = useMutation({ mutationFn: () => importApi.previewPrasadi({ folder: folder.trim(), perLot: perLotNumber }) });
   const start = useMutation({
@@ -153,13 +174,19 @@ export function PrasadiImport() {
                 disabled={running}
               />
             </div>
-            <GhostButton type="button" className="!h-11" disabled={running} onClick={() => setBrowsing(true)}>
-              Browse…
+            <GhostButton type="button" className="!h-11" disabled={running || picking} onClick={() => void browse()}>
+              {picking ? 'Opening Windows…' : 'Browse…'}
             </GhostButton>
           </div>
+          {onCloudHost ? (
+            <Notice tone="danger">
+              You are using the online copy of the app, which runs on a cloud host. It cannot see folders on your PC, so it cannot import from one. Open this page on the app
+              running on your own server or PC (for example <span className="font-mono">http://localhost:3000/register/import</span>).
+            </Notice>
+          ) : null}
           <p className="m-0 text-[12px] leading-relaxed text-ink-3">
             A folder on the server that holds the <span className="font-mono">.sql</span> export and an <span className="font-mono">images</span> folder. Copy the extracted
-            data onto the server first.
+            data onto the server first. On your own PC, Browse opens the Windows folder window.
           </p>
         </div>
 

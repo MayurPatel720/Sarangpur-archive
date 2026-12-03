@@ -30,6 +30,7 @@ import {
   rolesListResponseSchema,
   settingsResponseSchema,
   folderBrowseResponseSchema,
+  folderPickResponseSchema,
   folderTestResponseSchema,
   userResponseSchema,
   usersResponseSchema,
@@ -46,6 +47,8 @@ import {
   type RolesListResponse,
   type SettingsPatchBody,
   type FolderBrowseResponse,
+  type FolderPickBody,
+  type FolderPickResponse,
   type FolderTestResponse,
   type SettingsResponse,
   type UserCreateBody,
@@ -394,11 +397,15 @@ export const adminApi = {
     sendJson<SettingsResponse>('/api/admin/settings', 'PATCH', body, settingsResponseSchema),
   browseFolder: (path: string) =>
     getJson<FolderBrowseResponse>('/api/admin/storage/browse?path=' + encodeURIComponent(path), folderBrowseResponseSchema),
+  pickFolder: (body: FolderPickBody) =>
+    sendJson<FolderPickResponse>('/api/admin/storage/pick', 'POST', body, folderPickResponseSchema),
   testPhotoFolder: (path: string) =>
     sendJson<FolderTestResponse>('/api/admin/storage/test', 'POST', { path }, folderTestResponseSchema),
 };
 
 export const importApi = {
+  pickFolder: (body: FolderPickBody) =>
+    sendJson<FolderPickResponse>('/api/import/pick', 'POST', body, folderPickResponseSchema),
   browseFolder: (path: string) =>
     getJson<FolderBrowseResponse>('/api/import/browse?path=' + encodeURIComponent(path), folderBrowseResponseSchema),
   previewPrasadi: (body: PrasadiImportBody) =>

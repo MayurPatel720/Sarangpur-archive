@@ -183,6 +183,7 @@ export function serializeSettings(doc: {
     photoStorageDriver: photo.driver,
     photoStorageRoot: photo.root,
     photoStorageSource: photo.source,
+    photoStorageHostOverride: photo.hostOverride,
     photoStorageLegacyRoots: photo.legacyRoots,
     server: describeServer(),
     revision: doc.revision,

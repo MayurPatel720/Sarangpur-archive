@@ -18,6 +18,8 @@ export interface StorageConfig {
   legacyRoots: string[];
   /** Where the effective values came from. */
   source: 'settings' | 'environment';
+  /** True when a saved folder choice is ignored because this copy of the app runs on a cloud host (which has no folder to use). */
+  hostOverride: boolean;
 }
 
 interface StoredStorage {
@@ -27,15 +29,23 @@ interface StoredStorage {
 }
 
 /** Pure: the effective config from a settings document (or nothing) plus the environment. */
-export function effectiveStorage(doc: StoredStorage | null | undefined, env: NodeJS.ProcessEnv = process.env): StorageConfig {
+export function effectiveStorage(
+  doc: StoredStorage | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+  hosted: boolean = describeServer().hosted,
+): StorageConfig {
   const saved = doc?.photoStorageDriver === 'cloudinary' || doc?.photoStorageDriver === 'disk' ? doc.photoStorageDriver : null;
-  const driver: PhotoDriver = saved ?? (env.STORAGE_DRIVER === 'disk' ? 'disk' : 'cloudinary');
+  const wanted: PhotoDriver = saved ?? (env.STORAGE_DRIVER === 'disk' ? 'disk' : 'cloudinary');
+  // The settings are shared by every copy of the app that uses this database (a PC, a Windows server, the online site).
+  // A cloud host has no permanent folder and cannot reach your PC or file server, so there it always uses Cloud storage.
+  const driver: PhotoDriver = hosted ? 'cloudinary' : wanted;
   const savedRoot = doc?.photoStorageRoot?.trim() ?? '';
   return {
     driver,
     root: savedRoot || (env.MEDIA_ROOT?.trim() ?? ''),
     legacyRoots: (doc?.photoStorageLegacyRoots ?? []).filter(Boolean),
     source: saved ? 'settings' : 'environment',
+    hostOverride: hosted && wanted === 'disk',
   };
 }
 

@@ -187,6 +187,7 @@ type Initial = {
   photoStorageDriver: 'cloudinary' | 'disk';
   photoStorageRoot: string;
   photoStorageSource: 'settings' | 'environment';
+  photoStorageHostOverride: boolean;
   photoStorageLegacyRoots: string[];
   server: { os: string; name: string; hosted: boolean };
   revision: number;
@@ -203,6 +204,26 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
   const [photoRoot, setPhotoRoot] = useState(initial.photoStorageRoot);
   const [errors, setErrors] = useState<{ decision?: string; scan?: string }>({});
   const [browsing, setBrowsing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const onCloudHost = initial.server.hosted;
+
+  /** Browse: the Windows folder window when this is your own PC; otherwise the in-app folder list. */
+  const browse = async () => {
+    setPicking(true);
+    try {
+      const r = await adminApi.pickFolder({ title: 'Choose the photo folder', start: photoRoot });
+      if (r.status === 'picked') {
+        setPhotoRoot(r.path);
+        folderTest.reset();
+      } else if (r.status === 'unavailable') {
+        setBrowsing(true);
+      }
+    } catch {
+      setBrowsing(true);
+    } finally {
+      setPicking(false);
+    }
+  };
 
   const folderTest = useMutation({ mutationFn: () => adminApi.testPhotoFolder(photoRoot) });
 
@@ -294,13 +315,20 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
           <Row
             id="photoStorageDriver"
             label="Save Photos In"
-            hint={photoDriver === 'disk' ? 'On this server, in the folder below.' : 'In the cloud (Cloudinary). Its keys live in the server settings file.'}
+            hint={
+              onCloudHost
+                ? 'This online copy always uses Cloud storage.'
+                : photoDriver === 'disk'
+                  ? 'On this server, in the folder below.'
+                  : 'In the cloud (Cloudinary). Its keys live in the server settings file.'
+            }
           >
             {(a) => (
               <Select
                 {...a}
                 name="photoStorageDriver"
                 value={photoDriver}
+                disabled={onCloudHost}
                 onChange={(e) => setPhotoDriver(e.target.value as 'cloudinary' | 'disk')}
                 className="!h-11 max-w-[320px]"
               >
@@ -316,14 +344,21 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
           </p>
         </div>
 
-        {photoDriver === 'disk' && initial.server.hosted ? (
-          <Notice tone="danger">
-            This app is running on a cloud host. It has no permanent folder and cannot reach your PC or file server, so photos saved to a folder would be lost. Keep
-            Cloud storage here, or open Settings from the app running on your own server.
+        {onCloudHost ? (
+          <Notice tone="info">
+            You are using the online copy of the app, which runs on a cloud host. It cannot see folders on your PC or file server, so it always saves photos to Cloud storage.
+            {initial.photoStorageHostOverride
+              ? ' A folder is saved for your own server or PC, and it is used there, but ignored here.'
+              : ''}{' '}
+            To choose a folder, open Settings on the app running on your own server or PC (for example <span className="font-mono">http://localhost:3000</span>).
           </Notice>
-        ) : null}
+        ) : (
+          <Notice tone="info">
+            Photo settings are shared by every copy of the app that uses this database. The online copy ignores a folder choice and keeps using Cloud storage.
+          </Notice>
+        )}
 
-        {photoDriver === 'disk' ? (
+        {photoDriver === 'disk' && !onCloudHost ? (
           <div className="flex flex-col gap-3">
             <Row
               id="photoStorageRoot"
@@ -331,7 +366,7 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
               hint={
                 <>
                   A folder on this server, or a network path such as <span className="font-mono">\\server\share\photos</span>. The app needs permission to read and
-                  write there.
+                  write there. On your own PC, Browse opens the Windows folder window.
                 </>
               }
             >
@@ -352,8 +387,8 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
                       className="!h-11 scroll-mb-28 font-mono !text-[12.5px]"
                     />
                   </div>
-                  <GhostButton type="button" className="!h-11" onClick={() => setBrowsing(true)}>
-                    Browse…
+                  <GhostButton type="button" className="!h-11" disabled={picking} onClick={() => void browse()}>
+                    {picking ? 'Opening Windows…' : 'Browse…'}
                   </GhostButton>
                   <GhostButton type="button" className="!h-11" disabled={!photoRoot.trim() || folderTest.isPending} onClick={() => folderTest.mutate()}>
                     {folderTest.isPending ? 'Testing…' : 'Test Folder'}

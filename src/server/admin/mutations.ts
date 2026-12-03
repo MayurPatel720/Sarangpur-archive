@@ -10,7 +10,7 @@ import { hashPassword } from '@/server/auth-verify';
 import { PROTECTED_LIST_KEYS, catalogList } from '@/lib/vocab-catalog';
 import { invalidateReferenceCache } from '@/server/reference/runtime';
 import { resolve } from 'node:path';
-import { effectiveStorage, clearStorageConfigCache } from '@/server/storage-config';
+import { effectiveStorage, clearStorageConfigCache, describeServer } from '@/server/storage-config';
 import { checkPhotoFolder } from '@/server/media-disk';
 import {
   serializeList,
@@ -578,6 +578,10 @@ export async function patchSettings(
   const set: Record<string, unknown> = { ...fields, updatedBy: actorId(ctx) };
 
   if (photoStorageDriver !== undefined || photoStorageRoot !== undefined) {
+    // A cloud host cannot see your PC or file server, so the folder cannot be chosen (or checked) from there.
+    if (describeServer().hosted) {
+      throw new HttpError(400, 'Photo storage can’t be changed from the online copy. Open Settings on your own server or PC (for example http://localhost:3000).');
+    }
     const before = effectiveStorage(await Setting.findOne({ key: 'global' }).lean());
     const nextDriver = photoStorageDriver ?? before.driver;
     const nextRoot = (photoStorageRoot ?? before.root).trim();

@@ -244,6 +244,8 @@ export const settingsSchema = z.object({
   photoStorageDriver: z.enum(['cloudinary', 'disk']),
   photoStorageRoot: z.string(),
   photoStorageSource: z.enum(['settings', 'environment']),
+  /** A folder is saved, but this copy of the app runs on a cloud host and uses Cloud storage instead. */
+  photoStorageHostOverride: z.boolean(),
   /** Earlier photo folders, kept so photos saved there still show. */
   photoStorageLegacyRoots: z.array(z.string()),
   server: serverInfoSchema,
@@ -282,6 +284,17 @@ export const folderBrowseResponseSchema = z.object({
   suggestions: z.array(z.string()),
 });
 export type FolderBrowseResponse = z.infer<typeof folderBrowseResponseSchema>;
+
+/** The Windows folder window: what the server found when asked to open it. */
+export const folderPickBodySchema = z.object({ title: z.string().max(120).optional(), start: z.string().max(500).optional() });
+export type FolderPickBody = z.infer<typeof folderPickBodySchema>;
+export const folderPickResponseSchema = z.object({
+  /** picked = a folder was chosen; cancelled = the window was closed; unavailable = it cannot be opened here (see reason). */
+  status: z.enum(['picked', 'cancelled', 'unavailable']),
+  path: z.string(),
+  reason: z.enum(['hosted', 'remote', 'not-windows', '']),
+});
+export type FolderPickResponse = z.infer<typeof folderPickResponseSchema>;
 
 export const folderTestBodySchema = z.object({ path: z.string().max(500) });
 export type FolderTestBody = z.infer<typeof folderTestBodySchema>;
