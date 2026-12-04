@@ -4,6 +4,7 @@ import { useId, type ReactNode } from 'react';
 import { IconAlertCircle, IconAlertTriangle, IconCheckCircle, IconInfoCircle } from '@/components/ui/icons';
 import { Meter, Panel } from '@/components/ui/primitives';
 import type { PrasadiPreviewResponse } from '@/types/import';
+import { SheetPreview, type PhotoSrc } from './SheetPreview';
 
 /** Building blocks shared by the two ways of importing PrasadiApp data (a server folder, or a folder chosen in the browser). */
 
@@ -61,7 +62,7 @@ export function ProgressRow({ label, done, total }: { label: string; done: numbe
 }
 
 /** Step 2 of both modes: what the data holds and what an import would do (nothing has been written yet). */
-export function PreviewCard({ p }: { p: PrasadiPreviewResponse }) {
+export function PreviewCard({ p, photoSrc }: { p: PrasadiPreviewResponse; photoSrc: PhotoSrc }) {
   return (
     <Card step={2} title="Check the Result">
       <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -77,6 +78,13 @@ export function PreviewCard({ p }: { p: PrasadiPreviewResponse }) {
           </div>
         ))}
       </dl>
+
+      {p.photosFound > 0 ? (
+        <Notice tone="info">
+          {num(p.photosFound)} photo{p.photosFound === 1 ? '' : 's'} belong to {num(p.itemsWithPhotos)} of the {num(p.itemCount)} items. The other {num(p.itemCount - p.itemsWithPhotos)} have no photo in the
+          data.
+        </Notice>
+      ) : null}
 
       {p.existingLots > 0 ? (
         <Notice tone="info">
@@ -118,33 +126,7 @@ export function PreviewCard({ p }: { p: PrasadiPreviewResponse }) {
         <Notice tone="good">Every value matched the app’s lists.</Notice>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <h3 className="m-0 text-[12.5px] font-semibold text-ink-2">First items</h3>
-        <div className="overflow-x-auto rounded-[8px] border border-line-soft">
-          <table className="w-full min-w-[520px] border-collapse text-left text-[12.5px]">
-            <thead>
-              <tr className="bg-surface-subtle text-ink-3">
-                <th scope="col" className="px-3 py-2 font-medium">Title</th>
-                <th scope="col" className="px-3 py-2 font-medium">Category</th>
-                <th scope="col" className="px-3 py-2 font-medium">Guru</th>
-                <th scope="col" className="px-3 py-2 font-medium">Room</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Photos</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.sample.map((r, i) => (
-                <tr key={i} className="border-t border-line-soft text-ink-2">
-                  <td className="max-w-[260px] truncate px-3 py-2 text-ink" title={r.title}>{r.title}</td>
-                  <td className="px-3 py-2">{r.category || '—'}</td>
-                  <td className="px-3 py-2">{r.guru || '—'}</td>
-                  <td className="px-3 py-2">{r.room || '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{r.photoCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <SheetPreview rows={p.rows} truncated={p.rowsTruncated} photoSrc={photoSrc} />
     </Card>
   );
 }

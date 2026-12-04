@@ -48,7 +48,8 @@ async function main() {
   const p = await previewPrasadi({ folder, perLot });
   console.log(`folder: ${p.folder}\nread ${p.itemCount} items (${p.categoryCount} categories), ${p.photosFound} of ${p.photoRows} photos found`);
   console.log(`would create ${p.lotCount} lot(s) of up to ${perLot || 'all'} items${p.existingLots ? ` (${p.existingLots} already made by an earlier run)` : ''}\n`);
-  for (const r of p.sample) console.log(`  ${r.title} | ${r.category || '-'} | ${r.guru || '-'} | ${r.room || '-'} | ${r.photoCount} photo(s)`);
+  for (const r of p.rows.slice(0, 12)) console.log(`  ${r.title} | ${r.category || '-'} | ${r.guru || '-'} | ${r.room || '-'} | ${r.photos.length} photo(s)`);
+  if (p.rows.length > 12) console.log(`  … and ${p.rows.length - 12} more items`);
   console.log(`\nNeeds attention (${p.attention.length}):`);
   for (const a of p.attention) console.log(`  - ${a.kind}: "${a.value}" on ${a.count} item(s), e.g. ${a.example}`);
   if (p.attention.length === 0) console.log('  none');

@@ -7,7 +7,7 @@ import { createIntake } from '@/server/lots/mutations';
 import { getItemsGrid } from '@/server/lots/item-grid';
 import { importItems } from '@/server/lots/item-import';
 import { DETAILS, oldCodeOf, type PlanItem, type PrasadiPlan } from '@/server/import/prasadi-app';
-import type { PrasadiPreviewResponse } from '@/types/import';
+import { ROWS_CAP, type PrasadiPreviewResponse } from '@/types/import';
 
 /**
  * The steps of a PrasadiApp import, shared by the server-folder import (prasadi-job.ts, one background job) and the
@@ -46,11 +46,29 @@ export async function summarizePlan(
     categoryCount: plan.categoryCount,
     photoRows: plan.photoRows,
     photosFound: plan.photoFiles,
+    itemsWithPhotos: plan.items.filter((p) => p.photos.length > 0).length,
     lotCount: chunkOf(plan.items, info.perLot).length,
     perLot: info.perLot,
     existingLots,
     attention: plan.attention.slice(0, 40),
-    sample: plan.items.slice(0, 8).map((p) => ({ title: p.title, category: cell(p, 'Category'), guru: cell(p, 'Guru'), room: cell(p, 'Room'), photoCount: p.photos.length })),
+    rows: plan.items.slice(0, ROWS_CAP).map((p, i) => ({
+      n: i + 1,
+      title: p.title,
+      category: cell(p, 'Category'),
+      subcategory: cell(p, 'Subcategory'),
+      guru: cell(p, 'Guru'),
+      usedOn: cell(p, 'Date used by Guru'),
+      area: cell(p, 'Area used by Guru'),
+      details: cell(p, 'Item details').slice(0, 220),
+      history: cell(p, 'Item history').slice(0, 220),
+      room: cell(p, 'Room'),
+      cabinet: cell(p, 'Cabinet'),
+      shelf: cell(p, 'Shelf'),
+      received: cell(p, 'Date received'),
+      photos: p.photos,
+      unmatched: p.unmatched,
+    })),
+    rowsTruncated: plan.items.length > ROWS_CAP,
   };
 }
 

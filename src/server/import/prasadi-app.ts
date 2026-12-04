@@ -114,6 +114,8 @@ export interface PlanItem {
   cells: Record<string, string>;
   /** Photos found in the images folder; the first is the cover. */
   photos: { file: string; kind: string }[];
+  /** Values in the data that the app's lists do not have, so those cells are left blank. */
+  unmatched: { guru?: string; category?: string; room?: string };
 }
 
 export interface Attention {
@@ -168,9 +170,19 @@ export function buildPlan(sql: string, imageFiles: ReadonlySet<string>): Prasadi
     const guru = GURUS.includes(guruRaw) ? guruRaw : '';
     const roomRaw = str(it.item_sl_room);
     const room = roomOf(roomRaw);
-    if (guruRaw && !guru) note('guru', guruRaw, title);
-    if (!category) note('category', catNames.join(' + ') || 'none', title);
-    if (roomRaw && !room) note('room', roomRaw, title);
+    const unmatched: PlanItem['unmatched'] = {};
+    if (guruRaw && !guru) {
+      note('guru', guruRaw, title);
+      unmatched.guru = guruRaw;
+    }
+    if (!category) {
+      note('category', catNames.join(' + ') || 'none', title);
+      if (catNames.length > 0) unmatched.category = catNames.join(' + ');
+    }
+    if (roomRaw && !room) {
+      note('room', roomRaw, title);
+      unmatched.room = roomRaw;
+    }
 
     const added = str(it.item_date_added).slice(0, 10).split('-');
     const history = [str(it.item_used) ? `${str(it.item_used)}.` : '', str(it.item_remark), `Imported from PrasadiApp (old code ${str(it.item_code)}).`]
@@ -203,7 +215,7 @@ export function buildPlan(sql: string, imageFiles: ReadonlySet<string>): Prasadi
       if (file) photos.push({ file, kind: str(im.im_type) });
       else note('photo', names[0]!, title);
     }
-    return { oldId: id, oldCode: str(it.item_code), title, cells, photos };
+    return { oldId: id, oldCode: str(it.item_code), title, cells, photos, unmatched };
   });
 
   return {

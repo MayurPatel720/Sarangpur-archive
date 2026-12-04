@@ -17,6 +17,28 @@ export const attentionSchema = z.object({
   example: z.string(),
 });
 
+/** One item as it would appear in the Prasadi sheet. */
+export const previewRowSchema = z.object({
+  n: z.number(),
+  title: z.string(),
+  category: z.string(),
+  subcategory: z.string(),
+  guru: z.string(),
+  usedOn: z.string(),
+  area: z.string(),
+  details: z.string(),
+  history: z.string(),
+  room: z.string(),
+  cabinet: z.string(),
+  shelf: z.string(),
+  received: z.string(),
+  photos: z.array(z.object({ file: z.string(), kind: z.string() })),
+  /** What the data says where the app's lists have no match (those cells stay blank). */
+  unmatched: z.object({ guru: z.string().optional(), category: z.string().optional(), room: z.string().optional() }),
+});
+export type PreviewRow = z.infer<typeof previewRowSchema>;
+export const ROWS_CAP = 6000;
+
 export const prasadiPreviewResponseSchema = z.object({
   folder: z.string(),
   sqlFile: z.string(),
@@ -24,20 +46,16 @@ export const prasadiPreviewResponseSchema = z.object({
   categoryCount: z.number(),
   photoRows: z.number(),
   photosFound: z.number(),
+  /** How many items have at least one photo in the data. */
+  itemsWithPhotos: z.number(),
   lotCount: z.number(),
   perLot: z.number(),
   /** Lots from an earlier run of this same folder (a re-run only adds what is missing). */
   existingLots: z.number(),
   attention: z.array(attentionSchema),
-  sample: z.array(
-    z.object({
-      title: z.string(),
-      category: z.string(),
-      guru: z.string(),
-      room: z.string(),
-      photoCount: z.number(),
-    }),
-  ),
+  /** Every item as the Prasadi sheet would show it (capped at ROWS_CAP for very large data). */
+  rows: z.array(previewRowSchema),
+  rowsTruncated: z.boolean(),
 });
 export type PrasadiPreviewResponse = z.infer<typeof prasadiPreviewResponseSchema>;
 

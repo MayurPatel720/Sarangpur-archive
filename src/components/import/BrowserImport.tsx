@@ -10,6 +10,7 @@ import { GhostButton, PrimaryButton, TextInput } from '@/components/ui/Form';
 import { IconAlertCircle } from '@/components/ui/icons';
 import type { PrasadiPreviewResponse, UploadSource } from '@/types/import';
 import { Card, Notice, PreviewCard, ProgressRow, num } from './import-ui';
+import type { PhotoSrc } from './SheetPreview';
 
 /**
  * Import PrasadiApp data from a folder chosen in the browser. The browser reads the folder on THIS computer (the chooser gives
@@ -59,6 +60,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something w
 export function BrowserImport() {
   const queryClient = useQueryClient();
   const perLotId = useId();
+  const perLotErrorId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const stop = useRef(false);
 
@@ -82,6 +84,25 @@ export function BrowserImport() {
   });
 
   const preview = useMutation({ mutationFn: () => importApi.uploadAnalyze(source()) });
+
+  // Photos in the preview are shown straight from the files on this computer (nothing is uploaded for the preview).
+  const photoUrls = useRef(new Map<string, string>());
+  const photoSrc: PhotoSrc = (file) => {
+    const cached = photoUrls.current.get(file);
+    if (cached) return cached;
+    const f = chosen?.images.get(file);
+    if (!f) return null;
+    const url = URL.createObjectURL(f);
+    photoUrls.current.set(file, url);
+    return url;
+  };
+  useEffect(() => {
+    const urls = photoUrls.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, [chosen]);
 
   // Leaving the page while photos are going up would stop the import (what was done is kept).
   useEffect(() => {
@@ -204,80 +225,71 @@ export function BrowserImport() {
   return (
     <>
       <Card step={1} title="Choose the Folder">
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-ink">Data Folder</span>
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              multiple
-              onChange={(e) => void onChosen(e.target.files)}
-              {...({ webkitdirectory: '' } as Record<string, string>)}
-            />
-            <GhostButton type="button" className="!h-11" disabled={running || reading} onClick={() => fileInput.current?.click()}>
-              {reading ? 'Reading the folder…' : chosen ? 'Choose a Different Folder…' : 'Choose Folder…'}
-            </GhostButton>
-            {chosen ? (
-              <span className="min-w-0 break-words text-[12.5px] text-ink-2">
-                <span className="font-semibold text-ink">{chosen.name}</span> · <span className="font-mono">{chosen.sqlName}</span> · {num(chosen.images.size)} photo
-                {chosen.images.size === 1 ? '' : 's'}
+        <input
+          ref={fileInput}
+          type="file"
+          hidden
+          multiple
+          onChange={(e) => void onChosen(e.target.files)}
+          {...({ webkitdirectory: '' } as Record<string, string>)}
+        />
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <GhostButton type="button" className="!h-11" disabled={running || reading} onClick={() => fileInput.current?.click()}>
+            {reading ? 'Reading the folder…' : chosen ? 'Choose a Different Folder…' : 'Choose Folder…'}
+          </GhostButton>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor={perLotId} className="text-[12px] font-semibold text-ink-2">
+              Items per Lot
+            </label>
+            <div className="relative w-[150px]">
+              <TextInput
+                id={perLotId}
+                name="itemsPerLot"
+                inputMode="numeric"
+                autoComplete="off"
+                value={perLot}
+                onChange={(e) => {
+                  setPerLot(e.target.value);
+                  preview.reset();
+                }}
+                aria-invalid={Boolean(perLotError)}
+                aria-describedby={perLotError ? perLotErrorId : undefined}
+                className="!h-11 pr-14 text-right tabular-nums"
+                disabled={running}
+              />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] text-ink-3">
+                items
               </span>
-            ) : null}
+            </div>
           </div>
-          {readError ? <Notice tone="danger">{readError}</Notice> : null}
-          <p className="m-0 text-[12px] leading-relaxed text-ink-3">
-            Pick the extracted PrasadiApp folder (it holds the <span className="font-mono">.sql</span> file and an <span className="font-mono">images</span> folder). The browser
-            reads it on this computer, so this works on the online site too. Your browser may ask to allow access: press Upload or Allow.
-          </p>
-        </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={perLotId} className="text-[13px] font-semibold text-ink">
-            Items per Lot
-          </label>
-          <div className="relative w-full max-w-[200px]">
-            <TextInput
-              id={perLotId}
-              name="itemsPerLot"
-              inputMode="numeric"
-              autoComplete="off"
-              value={perLot}
-              onChange={(e) => {
-                setPerLot(e.target.value);
-                preview.reset();
-              }}
-              aria-invalid={Boolean(perLotError)}
-              className="!h-11 pr-14 text-right tabular-nums"
-              disabled={running}
-            />
-            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] text-ink-3">
-              items
-            </span>
-          </div>
-          {perLotError ? (
-            <p role="alert" className="m-0 flex items-start gap-1.5 text-[12px] font-medium text-danger">
-              <IconAlertCircle size={14} aria-hidden="true" className="mt-px flex-shrink-0" />
-              {perLotError}
-            </p>
-          ) : (
-            <p className="m-0 text-[12px] text-ink-3">Big imports are easier to work with split into several lots. 0 puts everything in one lot.</p>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
           <PrimaryButton type="button" className="!h-11" disabled={!chosen || !packed || Boolean(perLotError) || preview.isPending || running} onClick={() => preview.mutate()}>
             {preview.isPending ? 'Checking…' : 'Check Folder'}
           </PrimaryButton>
-          {preview.isError ? (
-            <span role="alert" className="text-[12.5px] font-medium text-danger">
-              {preview.error instanceof ApiRequestError ? preview.error.message : 'Could not check that folder.'}
-            </span>
-          ) : null}
         </div>
+
+        {chosen ? (
+          <p className="m-0 min-w-0 break-words text-[12.5px] text-ink-2">
+            <span className="font-semibold text-ink">{chosen.name}</span> · <span className="font-mono">{chosen.sqlName}</span> · {num(chosen.images.size)} photo
+            {chosen.images.size === 1 ? '' : 's'}
+          </p>
+        ) : null}
+        {readError ? <Notice tone="danger">{readError}</Notice> : null}
+        {perLotError ? (
+          <p id={perLotErrorId} role="alert" className="m-0 flex items-start gap-1.5 text-[12px] font-medium text-danger">
+            <IconAlertCircle size={14} aria-hidden="true" className="mt-px flex-shrink-0" />
+            {perLotError}
+          </p>
+        ) : null}
+        {preview.isError ? (
+          <p role="alert" className="m-0 text-[12.5px] font-medium text-danger">
+            {preview.error instanceof ApiRequestError ? preview.error.message : 'Could not check that folder.'}
+          </p>
+        ) : null}
       </Card>
 
-      {p ? <PreviewCard p={p} /> : null}
+      {p ? <PreviewCard p={p} photoSrc={photoSrc} /> : null}
 
       {p ? (
         <Card step={3} title="Import">

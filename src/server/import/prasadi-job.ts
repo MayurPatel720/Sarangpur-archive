@@ -187,3 +187,33 @@ async function run(job: Job, data: FolderData, body: PrasadiImportBody, ctx: Mut
       ? `Imported ${job.itemsTotal} items in ${job.lotsTotal} lot${job.lotsTotal === 1 ? '' : 's'}. ${job.photosFailed} photo${job.photosFailed === 1 ? '' : 's'} failed: run the import again to add them.`
       : `Imported ${job.itemsTotal} items in ${job.lotsTotal} lot${job.lotsTotal === 1 ? '' : 's'}, with ${job.photosDone} photo${job.photosDone === 1 ? '' : 's'}.`;
 }
+
+/* --------------------------------------------------------------------- preview photos */
+
+const PREVIEW_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+
+/**
+ * One photo of the data folder for the import preview, resized so a page of thumbnails loads fast. Only a plain file name inside
+ * the folder's images/ folder is served (no paths, no other folders), and only picture types.
+ */
+export async function readPreviewImage(folder: string, file: string, size: 'thumb' | 'large'): Promise<{ bytes: Buffer; contentType: string } | null> {
+  const ext = file.split('.').pop()?.toLowerCase() ?? '';
+  if (!file || file !== basename(file) || !PREVIEW_TYPES[ext] || !folder.trim() || !isAbsolute(folder.trim())) return null;
+  try {
+    const root = resolve(folder.trim());
+    const entries = await readdir(/* turbopackIgnore: true */ root, { withFileTypes: true });
+    const dir = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === 'images');
+    if (!dir) return null;
+    const bytes = await readFile(/* turbopackIgnore: true */ join(/* turbopackIgnore: true */ root, dir.name, file));
+    try {
+      const { default: sharp } = await import('sharp');
+      const px = size === 'large' ? 1400 : 240;
+      const out = await sharp(bytes).rotate().resize({ width: px, height: px, fit: size === 'large' ? 'inside' : 'cover', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
+      return { bytes: out, contentType: 'image/jpeg' };
+    } catch {
+      return { bytes, contentType: PREVIEW_TYPES[ext]! }; // not decodable here: send it as it is
+    }
+  } catch {
+    return null;
+  }
+}
