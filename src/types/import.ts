@@ -61,3 +61,51 @@ export const prasadiStatusResponseSchema = z.object({
   finished: z.boolean(),
 });
 export type PrasadiStatusResponse = z.infer<typeof prasadiStatusResponseSchema>;
+
+/* ---------------------------------------------------------------- browser (upload) import */
+
+/**
+ * Importing from a folder chosen in the browser: the page reads the folder on the user's own computer and sends the pieces, so
+ * it works on the online site too. The server holds no state between requests: every step carries the (compressed) SQL again.
+ */
+export const uploadSourceSchema = z.object({
+  /** The .sql text: gzip-compressed and base64-encoded when `gz` is true, plain text otherwise. */
+  sql: z.string().min(1).max(12_000_000),
+  gz: z.boolean(),
+  sqlName: z.string().max(200),
+  /** The names of the files in the images folder (the photos themselves are uploaded one by one afterwards). */
+  imageFiles: z.array(z.string().max(200)).max(50_000),
+  perLot: z.number().int().min(0).max(5000),
+});
+export type UploadSource = z.infer<typeof uploadSourceSchema>;
+
+export const uploadPartBodySchema = uploadSourceSchema.extend({ part: z.number().int().min(0).max(5000) });
+export type UploadPartBody = z.infer<typeof uploadPartBodySchema>;
+
+export const uploadFillBodySchema = uploadPartBodySchema.extend({ indexes: z.array(z.number().int().min(0).max(5000)).max(200) });
+export type UploadFillBody = z.infer<typeof uploadFillBodySchema>;
+
+export const uploadPrepareResponseSchema = z.object({
+  lotId: z.string(),
+  lotReference: z.string(),
+  itemCount: z.number(),
+  /** Positions of the items that still have no details filled in (all of them for a new lot). */
+  unfilled: z.array(z.number()),
+});
+export type UploadPrepareResponse = z.infer<typeof uploadPrepareResponseSchema>;
+
+export const uploadFillResponseSchema = z.object({ filled: z.number(), notes: z.array(z.string()) });
+export type UploadFillResponse = z.infer<typeof uploadFillResponseSchema>;
+
+export const uploadItemsResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      oldCode: z.string(),
+      title: z.string(),
+      imageCount: z.number(),
+      photos: z.array(z.object({ file: z.string(), kind: z.string() })),
+    }),
+  ),
+});
+export type UploadItemsResponse = z.infer<typeof uploadItemsResponseSchema>;

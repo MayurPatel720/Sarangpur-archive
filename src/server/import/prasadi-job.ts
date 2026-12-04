@@ -1,17 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import type { MutationContext } from '@/lib/api';
 import { HttpError } from '@/lib/api';
 import { connectToDatabase } from '@/lib/mongo';
-import { ArchiveLot } from '@/models/ArchiveLot';
 import { can } from '@/server/permissions';
-import { getActiveReferenceItems } from '@/server/reference';
-import { createIntake } from '@/server/lots/mutations';
-import { getItemsGrid } from '@/server/lots/item-grid';
-import { importItems } from '@/server/lots/item-import';
 import { addItemImage } from '@/server/lots/item-images';
-import { DETAILS, buildPlan, oldCodeOf, type PlanItem, type PrasadiPlan } from '@/server/import/prasadi-app';
+import { buildPlan, type PlanItem, type PrasadiPlan } from '@/server/import/prasadi-app';
+import { chunkOf, ensurePartLot, fillPartItems, markerPrefixFor, originValue, photoWorkForPart, summarizePlan, unfilledIndexes } from '@/server/import/prasadi-steps';
 import type { PrasadiImportBody, PrasadiPreviewResponse, PrasadiStatusResponse } from '@/types/import';
 
 /**
@@ -61,20 +57,6 @@ async function readFolder(folder: string): Promise<FolderData> {
   return { root, sqlFile: pick.name, sql, imagesDir, imageFiles };
 }
 
-const chunkOf = <T>(list: T[], size: number): T[][] => {
-  const n = size > 0 ? size : Math.max(1, list.length);
-  const out: T[][] = [];
-  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
-  return out;
-};
-
-/** One marker per folder + data, so a re-run finds the lots an earlier run made. */
-function markerPrefix(data: FolderData, itemCount: number): string {
-  const hash = createHash('sha1').update(`${data.root.toLowerCase()}:${data.sql.length}:${itemCount}`).digest('hex').slice(0, 8);
-  return `PrasadiApp import [${hash}]`;
-}
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /* ----------------------------------------------------------------------------- preview */
 
 export async function previewPrasadi(body: PrasadiImportBody): Promise<PrasadiPreviewResponse> {
@@ -82,22 +64,8 @@ export async function previewPrasadi(body: PrasadiImportBody): Promise<PrasadiPr
   const data = await readFolder(body.folder);
   const plan = buildPlan(data.sql, data.imageFiles);
   if (plan.items.length === 0) throw new HttpError(400, 'No items found in that .sql file.');
-  const prefix = markerPrefix(data, plan.items.length);
-  const existingLots = await ArchiveLot.countDocuments({ senderRemarks: new RegExp('^' + escapeRe(prefix)) });
-  const cell = (p: PlanItem, k: string) => p.cells[`${DETAILS}${k}`] ?? '';
-  return {
-    folder: data.root,
-    sqlFile: data.sqlFile,
-    itemCount: plan.items.length,
-    categoryCount: plan.categoryCount,
-    photoRows: plan.photoRows,
-    photosFound: plan.photoFiles,
-    lotCount: chunkOf(plan.items, body.perLot).length,
-    perLot: body.perLot,
-    existingLots,
-    attention: plan.attention.slice(0, 40),
-    sample: plan.items.slice(0, 8).map((p) => ({ title: p.title, category: cell(p, 'Category'), guru: cell(p, 'Guru'), room: cell(p, 'Room'), photoCount: p.photos.length })),
-  };
+  const prefix = markerPrefixFor(data.root.toLowerCase() + ':' + data.sql.length, plan.items.length);
+  return summarizePlan(plan, { folder: data.root, sqlFile: data.sqlFile, perLot: body.perLot, prefix });
 }
 
 /* -------------------------------------------------------------------------------- jobs */
@@ -157,10 +125,9 @@ async function run(job: Job, data: FolderData, body: PrasadiImportBody, ctx: Mut
   const plan: PrasadiPlan = buildPlan(data.sql, data.imageFiles);
   if (plan.items.length === 0) throw new HttpError(400, 'No items found in that .sql file.');
   const parts = chunkOf(plan.items, body.perLot);
-  const prefix = markerPrefix(data, plan.items.length);
-  const origin = (await getActiveReferenceItems('originSource'))[0]?.value;
-  if (!origin) throw new HttpError(400, 'Add at least one Origin in Admin → Lists first.');
-  const actor = { userId: ctx.userId, grants: ctx.grants };
+  const prefix = markerPrefixFor(data.root.toLowerCase() + ':' + data.sql.length, plan.items.length);
+  const origin = await originValue();
+  const addNote = (text: string) => note(job, text);
 
   job.itemsTotal = plan.items.length;
   job.photosTotal = plan.photoFiles;
@@ -169,46 +136,14 @@ async function run(job: Job, data: FolderData, body: PrasadiImportBody, ctx: Mut
 
   const done: { lotId: string; items: PlanItem[] }[] = [];
   for (const [i, part] of parts.entries()) {
-    const marker = `${prefix} · part ${i + 1} of ${parts.length}`;
     job.message = `Creating lot ${i + 1} of ${parts.length}…`;
-    let lot = await ArchiveLot.findOne({ senderRemarks: marker }).select('_id lotReference').lean();
-    let lotId = lot ? String(lot._id) : '';
-    let reference = lot?.lotReference ?? '';
-    if (!lot) {
-      const made = await createIntake(
-        {
-          dateReceived: new Date().toISOString(),
-          originSource: origin,
-          owner: { name: 'PrasadiApp (import)' },
-          locationReceiver: { name: 'Archive Receiver' },
-          mediaLines: [{ format: 'prasadi', dataType: 'physical', mediaSubtype: 'Prasadi', quantity: part.length }],
-          reasonForSending: 'Items imported from the old PrasadiApp database.',
-          senderRemarks: marker,
-        },
-        ctx,
-      );
-      lotId = made.id;
-      reference = made.lotReference;
-      const grid = await getItemsGrid(lotId, actor);
-      let rows = grid.items.slice(0, part.length).map((it, k) => ({ code: it.code, cells: { ...part[k]!.cells } }));
-      // The same cell checks as typing in the grid. A value the lists do not have is skipped (and reported), not a reason to stop.
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const check = await importItems(lotId, { apply: false, rows }, ctx);
-        if (check.errors.length === 0) break;
-        const bad = new Map<string, Set<string>>();
-        for (const e of check.errors) {
-          const label = e.column.split(' › ').pop() ?? e.column;
-          bad.set(e.code, (bad.get(e.code) ?? new Set()).add(label));
-          note(job, `${e.code}: ${label} skipped (${e.message})`);
-        }
-        rows = rows.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([h]) => !bad.get(r.code)?.has(h.split('|').pop() ?? h))) }));
-      }
-      await importItems(lotId, { apply: true, rows }, ctx);
-    }
+    const lot = await ensurePartLot({ prefix, index: i, total: parts.length, size: part.length, origin, ctx });
+    // Only items without details yet are filled, so a re-run continues instead of starting over.
+    await fillPartItems(lot.lotId, part, await unfilledIndexes(lot.lotId, ctx, part.length), ctx, addNote);
     job.lotsDone += 1;
     job.itemsDone += part.length;
-    job.lots.push({ id: lotId, lotReference: reference, items: part.length });
-    done.push({ lotId, items: part });
+    job.lots.push({ id: lot.lotId, lotReference: lot.reference, items: part.length });
+    done.push({ lotId: lot.lotId, items: part });
   }
 
   // Photos: matched to items by the old code kept in Item history, so a re-run only fills what is missing.
@@ -216,20 +151,13 @@ async function run(job: Job, data: FolderData, body: PrasadiImportBody, ctx: Mut
   job.message = 'Adding photos…';
   const queue: { lotId: string; itemId: string; item: PlanItem }[] = [];
   for (const d of done) {
-    const grid = await getItemsGrid(d.lotId, actor);
-    const byOld = new Map<string, { id: string; imageCount: number }>();
-    for (const it of grid.items) {
-      const code = oldCodeOf(String((it.attrs as Record<string, unknown>).history ?? ''));
-      if (code) byOld.set(code, { id: it.id, imageCount: it.imageCount });
-    }
-    for (const p of d.items) {
-      const hit = byOld.get(p.oldCode);
-      if (!hit || p.photos.length === 0) continue;
-      if (hit.imageCount > 0) {
-        job.photosDone += p.photos.length; // already has its photos from an earlier run
+    for (const w of await photoWorkForPart(d.lotId, d.items, ctx)) {
+      if (w.imageCount > 0) {
+        job.photosDone += w.photos.length; // already has its photos from an earlier run
         continue;
       }
-      queue.push({ lotId: d.lotId, itemId: hit.id, item: p });
+      const item = d.items.find((x) => x.oldCode === w.oldCode);
+      if (item) queue.push({ lotId: d.lotId, itemId: w.id, item });
     }
   }
   let next = 0;

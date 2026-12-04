@@ -3,6 +3,15 @@ import {
   prasadiPreviewResponseSchema,
   prasadiStartResponseSchema,
   prasadiStatusResponseSchema,
+  uploadFillResponseSchema,
+  uploadItemsResponseSchema,
+  uploadPrepareResponseSchema,
+  type UploadFillBody,
+  type UploadFillResponse,
+  type UploadItemsResponse,
+  type UploadPartBody,
+  type UploadPrepareResponse,
+  type UploadSource,
   type PrasadiImportBody,
   type PrasadiPreviewResponse,
   type PrasadiStartResponse,
@@ -412,6 +421,14 @@ export const importApi = {
     sendJson<PrasadiPreviewResponse>('/api/import/prasadi/preview', 'POST', body, prasadiPreviewResponseSchema),
   startPrasadi: (body: PrasadiImportBody) =>
     sendJson<PrasadiStartResponse>('/api/import/prasadi/start', 'POST', body, prasadiStartResponseSchema),
+  uploadAnalyze: (body: UploadSource) =>
+    sendJson<PrasadiPreviewResponse>('/api/import/prasadi/upload/analyze', 'POST', body, prasadiPreviewResponseSchema),
+  uploadPrepare: (body: UploadPartBody) =>
+    sendJson<UploadPrepareResponse>('/api/import/prasadi/upload/prepare', 'POST', body, uploadPrepareResponseSchema),
+  uploadFill: (body: UploadFillBody) =>
+    sendJson<UploadFillResponse>('/api/import/prasadi/upload/fill', 'POST', body, uploadFillResponseSchema),
+  uploadItems: (body: UploadPartBody) =>
+    sendJson<UploadItemsResponse>('/api/import/prasadi/upload/items', 'POST', body, uploadItemsResponseSchema),
   prasadiStatus: (jobId: string) =>
     getJson<PrasadiStatusResponse>('/api/import/prasadi/status?jobId=' + encodeURIComponent(jobId), prasadiStatusResponseSchema),
 };
