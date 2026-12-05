@@ -42,7 +42,8 @@ export function safeSegment(input: string, fallback = 'file', max = 80): string 
 
 /** `Intake list.xlsx` -> `2026-12-05_Intake list.xlsx`, keeping the extension and cutting a very long name. */
 export function datedName(original: string, when: Date): string {
-  const ext = safeSegment(extname(original), '', 12);
+  const rawExt = safeSegment(extname(original).slice(1), '', 12);
+  const ext = rawExt && rawExt !== 'file' ? `.${rawExt}` : '';
   const stem = safeSegment(basename(original, extname(original)), 'file', 100);
   const day = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')}`;
   return `${day}_${stem}${ext}`;
