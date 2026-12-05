@@ -80,7 +80,11 @@ export const returnedRowSchema = z.object({
   trackingReference: z.string().nullable(),
   notes: z.string().nullable(),
   returnedAt: z.string().nullable(),
+  /** False for older returns that stored only the day (the time was a placeholder). */
+  timeKnown: z.boolean(),
   byName: z.string().nullable(),
+  /** Every item that went back in this handover (a whole-lot return lists the lot's items, at most 300). */
+  items: z.array(z.object({ code: z.string(), name: z.string().nullable() })),
 });
 export type ReturnedRow = z.output<typeof returnedRowSchema>;
 
@@ -147,6 +151,8 @@ export const returnRecordBodySchema = z
     trackingReference: z.string().trim().max(120).optional(),
     /** Calendar day of the handover, `YYYY-MM-DD`. Defaults to today. */
     returnedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    /** The handover moment (the chosen day at the clock time it was recorded). Wins over `returnedOn`. */
+    returnedAt: z.string().datetime().optional(),
     notes: z.string().trim().max(2000).optional(),
   })
   .superRefine((b, ctx) => {

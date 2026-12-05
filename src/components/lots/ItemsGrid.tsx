@@ -14,7 +14,7 @@ import { ITEM_STATUSES, ITEM_STATUS_LABELS, itemStatus, type ItemStatus } from '
 import { Badge, ErrorState, Panel, PanelHeader, Skeleton } from '@/components/ui/primitives';
 import { GhostButton } from '@/components/ui/Form';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { IconChevronDown, IconImportExport, IconPlus } from '@/components/ui/icons';
+import { IconChevronDown, IconImportExport } from '@/components/ui/icons';
 import { Menu, menuItem } from '@/components/master/MasterMenus';
 import { useToast } from '@/components/ui/Toast';
 import { allColumns, ALWAYS_VISIBLE, BUILTIN_COLUMNS, deptLabel, forFormat, shownOnSheet, PRASADI_FORMAT, DEPARTMENTS, type CustomColumn, type DeptId } from '@/lib/item-columns';
@@ -38,7 +38,8 @@ import { ItemFamilyGrid, PHOTO_ROW_PX, type HistoryMarks } from './ItemFamilyGri
 import { HistoryControls } from './HistoryControls';
 import { useLotHistory } from '@/hooks/useLotHistory';
 import { useServerLayout } from '@/hooks/useServerLayout';
-import { ColumnsPicker, LayoutSection, MenuAction, MenuCheck, MenuDivider, MenuHeading, MenuRadio, MenuSub, SheetMenu, useSheetMenu } from '@/components/ui/SheetMenu';
+import { ColumnsTree, type TreeColumn } from '@/components/ui/ColumnsTree';
+import { LayoutSection, MenuAction, MenuCheck, MenuDivider, MenuHeading, MenuRadio, MenuSub, SheetMenu, useSheetMenu } from '@/components/ui/SheetMenu';
 import type { ColumnMenuInfo, SectionMenuInfo } from './GridHeader';
 import { useMe } from '@/hooks/useCan';
 
@@ -68,8 +69,10 @@ interface SheetLayout {
   order: string[];
   pinned: string[];
   density: Density;
+  /** The filter row under the headings (same switch as the Master Excel). */
+  filterRow: boolean;
 }
-const DEFAULT_LAYOUT: SheetLayout = { order: [], pinned: [], density: 'normal' };
+const DEFAULT_LAYOUT: SheetLayout = { order: [], pinned: [], density: 'normal', filterRow: true };
 const matchesFilter = (r: GridItem, f: Filter) =>
   f === 'all' ? true : f === 'undecided' ? !r.result : f === 'returned' ? r.disposition === 'return' : r.result === f;
 
@@ -356,41 +359,57 @@ export function ItemsGrid({ lotId, lotReference }: { lotId: string; lotReference
     [columns, specs, data?.hiddenColumns],
   );
   const showColumn = (id: string) => columns.mutate({ hidden: (data?.hiddenColumns ?? []).filter((h) => h !== id) });
-  /** The Columns button's dropdown: whole sections (departments), then every column grouped by department. */
+  /** The Columns button's dropdown: the same tree as the Master Excel. Each department is a branch; its columns sit inside it. */
   const columnsPanel = (close: () => void) => {
-    const pickerColumns = specs
+    const treeColumns: TreeColumn[] = specs
       .filter((c) => c.kind !== 'code' && (lotFormats.length === 0 || lotFormats.some((f) => shownOnSheet(c, f))))
-      .map((c) => ({ id: c.id, label: c.label, group: deptLabel(c.dept), checked: !hiddenIds.has(c.id) }));
+      .map((c) => ({
+        id: c.id,
+        label: c.label,
+        group: c.dept,
+        // Shown = not hidden AND its department is in view ("Show only this section" is a view that hides the others).
+        checked: !hiddenIds.has(c.id) && (c.dept === 'lot' || c.dept === 'custom' || shownDepts.includes(c.dept)),
+        locked: ALWAYS_VISIBLE.has(c.id),
+      }));
+    const groups = [{ id: 'lot', label: deptLabel('lot') }, ...DEPARTMENTS.map((d) => ({ id: d.id as string, label: d.label })), { id: 'custom', label: deptLabel('custom') }].filter((g) =>
+      treeColumns.some((c) => c.group === g.id),
+    );
+    const hidden = data?.hiddenColumns ?? [];
     return (
-      <>
-        {canDetails ? (
-          <div className="px-3 pb-1 text-[12px]">
-            <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-accent" onClick={() => { close(); setColumnError(null); setShowAddColumn(true); }}>
-              + Add a column
-            </button>
-          </div>
-        ) : null}
-        {lotDepts.length > 1 ? (
-          <>
-            <div className="px-3 pt-1 text-[11px] font-semibold text-ink-3">Whole sections</div>
-            {lotDepts.map((d) => (
-              <MenuCheck
-                key={d.id}
-                checked={shownDepts.includes(d.id)}
-                onChange={(on) => setShownDepts((prev) => (on ? DEPARTMENTS.map((x) => x.id).filter((x) => x === d.id || prev.includes(x)) : prev.filter((x) => x !== d.id)))}
-              >
-                {d.label}
-              </MenuCheck>
-            ))}
-          </>
-        ) : null}
-        <ColumnsPicker
-          columns={pickerColumns}
-          onToggle={(id, on) => (on ? showColumn(id) : hideColumn(id))}
-          onShowAll={() => columns.mutate({ hidden: [] })}
-          onHideAll={() => columns.mutate({ hidden: specs.filter((c) => c.kind !== 'code' && !ALWAYS_VISIBLE.has(c.id)).map((c) => c.id) })}
-        />
-      </>
+      <ColumnsTree
+        columns={treeColumns}
+        groups={groups}
+        onToggle={(id, on) => {
+          if (!on) return hideColumn(id);
+          // Ticking a column of a department that was filtered out of view brings the full view back.
+          const dept = specs.find((c) => c.id === id)?.dept;
+          if (dept && dept !== 'lot' && dept !== 'custom' && !shownDepts.includes(dept as DeptId)) setOnlyDept(null);
+          showColumn(id);
+        }}
+        onToggleGroup={(group, on) => {
+          // Every column of the branch, in one step (the locked ones stay).
+          const ids = treeColumns.filter((c) => c.group === group && !c.locked).map((c) => c.id);
+          columns.mutate({ hidden: on ? hidden.filter((h) => !ids.includes(h)) : [...new Set([...hidden, ...ids])] });
+          setOnlyDept(null);
+        }}
+        onShowAll={() => {
+          columns.mutate({ hidden: [] });
+          setOnlyDept(null);
+        }}
+        onHideAll={() => {
+          columns.mutate({ hidden: specs.filter((c) => c.kind !== 'code' && !ALWAYS_VISIBLE.has(c.id)).map((c) => c.id) });
+          setOnlyDept(null);
+        }}
+        onAdd={
+          canDetails
+            ? () => {
+                close();
+                setColumnError(null);
+                setShowAddColumn(true);
+              }
+            : undefined
+        }
+      />
     );
   };
 
@@ -783,19 +802,6 @@ export function ItemsGrid({ lotId, lotReference }: { lotId: string; lotReference
                   </>
                 )}
               </Menu>
-              {canDetails ? (
-                <button
-                  type="button"
-                  className={toolBtn}
-                  title="Add a column to this sheet (for everyone on this lot)"
-                  onClick={() => {
-                    setColumnError(null);
-                    setShowAddColumn(true);
-                  }}
-                >
-                  <IconPlus size={14} aria-hidden /> Column
-                </button>
-              ) : null}
               <div className="ml-auto flex items-center gap-1.5">
               <HistoryControls history={history} canEdit={canDetails} lotId={lotId} view={histView} onView={setHistView} showChanges={showChanges} onShowChanges={setShowChanges} onPanelChange={setPanelOpen} />
               </div>
@@ -829,6 +835,7 @@ export function ItemsGrid({ lotId, lotReference }: { lotId: string; lotReference
                 {(['compact', 'normal', 'roomy'] as const).map((d) => (
                   <MenuRadio key={d} name="density" checked={layout.density === d} onChange={() => setLayout({ density: d })}>{d === 'compact' ? 'Compact' : d === 'normal' ? 'Normal' : 'Roomy'} rows</MenuRadio>
                 ))}
+                <MenuCheck checked={layout.filterRow !== false} onChange={(on) => setLayout({ filterRow: on })}>Show the filter row</MenuCheck>
                 <MenuDivider />
                 <LayoutSection layout={savedLayout} onClose={close}>
                   <MenuAction onClose={close} disabled={layout.order.length === 0 && layout.pinned.length === 0} onClick={() => setLayout({ order: [], pinned: [] })}>
@@ -889,6 +896,7 @@ export function ItemsGrid({ lotId, lotReference }: { lotId: string; lotReference
                   onViewPhotos={setViewing}
                   onOpenMenu={onOpenMenu}
                   onOpenSectionMenu={onOpenSectionMenu}
+                  filterRow={layout.filterRow !== false}
                   pinnedIds={layout.pinned}
                   onOrder={onOrder}
                   onPin={onPin}

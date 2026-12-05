@@ -124,7 +124,10 @@ export function ItemDispositionsPanel({ kind }: { kind: 'return' | 'discard' }) 
                   )}
                   <span className="min-w-0">
                     <span className="block font-mono text-[12.5px] font-semibold text-ink truncate">{r.code}</span>
-                    <span className="block text-[12px] text-ink-2 truncate">{r.place ?? 'No place recorded'}</span>
+                    <span className="block text-[12px] text-ink-2 truncate">
+                      <span className="capitalize text-ink-3">{r.format}</span>
+                      {r.detail ? ` · ${r.detail}` : ' · no details recorded'}
+                    </span>
                   </span>
                   <span className="col-start-2 sm:col-start-auto text-[12px] text-ink-3 truncate">
                     <Link href={`/register/${r.lotId}?tab=items`} className="text-accent no-underline hover:underline">
@@ -133,7 +136,11 @@ export function ItemDispositionsPanel({ kind }: { kind: 'return' | 'discard' }) 
                     {r.waitingForCapture ? '· waiting to be digitalized' : ''}
                   </span>
                   <span className="col-start-2 sm:col-start-auto text-[12px] text-ink-3">
-                    {status === 'pending' ? `Decided ${date(r.decidedAt)}` : `${date(r.doneAt)} · ${r.doneByName ?? ''}`}
+                    {status === 'pending'
+                      ? r.decidedAt
+                        ? `Decided ${date(r.decidedAt)}`
+                        : 'Decision date not recorded'
+                      : `${date(r.doneAt)}${r.doneByName ? ` · ${r.doneByName}` : ''}`}
                   </span>
                 </li>
               ))}

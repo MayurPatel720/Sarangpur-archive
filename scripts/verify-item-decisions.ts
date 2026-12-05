@@ -250,7 +250,7 @@ async function main() {
     const kept = await LotItem.countDocuments({ lot: lot.id, selectedForDigitization: true });
     check('only items to digitize stay selected', kept === 2, kept);
 
-    const q = await listItemDispositions({ kind: 'discard', status: 'pending', page: 1, pageSize: 200 });
+    const q = await listItemDispositions({ kind: 'discard', status: 'pending', page: 1, pageSize: 200 }, admin);
     const rowA = q.rows.find((r) => r.id === a);
     const rowC = q.rows.find((r) => r.id === c);
     check('discard queue holds both, digitize-first one waits for capture', Boolean(rowA?.waitingForCapture) && rowC !== undefined && !rowC.waitingForCapture, q.rows.map((r) => [r.code, r.waitingForCapture]));

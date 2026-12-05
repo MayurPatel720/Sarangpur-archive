@@ -58,6 +58,12 @@ export function ReturnDialog({ card, onClose }: { card: ReturnCard; onClose: () 
         method: method || undefined,
         trackingReference: tracking.trim() || undefined,
         returnedOn,
+        // The chosen day at the time of day it is recorded, so the Returned history can show the time.
+        returnedAt: (() => {
+          const now = new Date();
+          const [y, m, d] = returnedOn.split('-').map(Number);
+          return new Date(y!, m! - 1, d!, now.getHours(), now.getMinutes(), now.getSeconds(), 123).toISOString();
+        })(),
         notes: notes.trim() || undefined,
       }),
     onSuccess: (res) => {

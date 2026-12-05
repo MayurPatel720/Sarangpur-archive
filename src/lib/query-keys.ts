@@ -8,8 +8,6 @@ export const queryKeys = {
     blocks: () => [...queryKeys.dashboard.all, 'blocks'] as const,
     summary: (format?: string) =>
       [...queryKeys.dashboard.all, 'summary', format ?? 'all'] as const,
-    pipeline: (format?: string) =>
-      [...queryKeys.dashboard.all, 'pipeline', format ?? 'all'] as const,
     alerts: (format?: string) =>
       [...queryKeys.dashboard.all, 'alerts', format ?? 'all'] as const,
     activity: (limit: number, format?: string) =>
@@ -67,6 +65,10 @@ export const queryKeys = {
   search: {
     all: ['search'] as const,
     query: (params: string) => [...queryKeys.search.all, 'query', params] as const,
+  },
+  attachments: {
+    all: ['attachments'] as const,
+    list: (params: string) => [...queryKeys.attachments.all, 'list', params] as const,
   },
   projects: {
     all: ['projects'] as const,

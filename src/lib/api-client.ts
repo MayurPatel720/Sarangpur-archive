@@ -21,12 +21,10 @@ import {
   activityResponseSchema,
   alertsResponseSchema,
   blocksResponseSchema,
-  pipelineResponseSchema,
   summaryResponseSchema,
   type ActivityResponse,
   type AlertsResponse,
   type BlocksResponse,
-  type PipelineResponse,
   type SummaryResponse,
 } from '@/types/dashboard';
 import {
@@ -328,8 +326,6 @@ export const dashboardApi = {
   blocks: () => getJson<BlocksResponse>('/api/dashboard/blocks', blocksResponseSchema),
   summary: (format?: string) =>
     getJson<SummaryResponse>(`/api/dashboard/summary${formatQuery(format)}`, summaryResponseSchema),
-  pipeline: (format?: string) =>
-    getJson<PipelineResponse>(`/api/dashboard/pipeline${formatQuery(format)}`, pipelineResponseSchema),
   alerts: (format?: string) =>
     getJson<AlertsResponse>(`/api/dashboard/alerts${formatQuery(format)}`, alertsResponseSchema),
   activity: (limit = 8, format?: string) =>
@@ -694,6 +690,13 @@ export const prasadiChecksApi = {
 };
 
 import { docStageResponseSchema, type DocStageBody, type DocStageResponse } from '@/types/lot';
+import {
+  attachmentDeleteResponseSchema,
+  attachmentListResponseSchema,
+  attachmentUploadResponseSchema,
+  type AttachmentDto,
+  type AttachmentListResponse,
+} from '@/types/attachment';
 import { layoutResponseSchema, type LayoutResponse, type LayoutSaveBody } from '@/types/layout';
 
 /** The caller's own saved sheet layouts (column order, pins, widths …), kept on their account. */
@@ -979,3 +982,59 @@ export const notificationsApi = {
       notificationReadResponseSchema,
     ),
 };
+
+export const attachmentsApi = {
+  list: (params: Record<string, string>) =>
+    getJson<AttachmentListResponse>(`/api/attachments${qsOf(params)}`, attachmentListResponseSchema),
+  remove: (id: string) =>
+    sendJson<{ ok: true }>(`/api/attachments/${encodeURIComponent(id)}`, 'DELETE', {}, attachmentDeleteResponseSchema),
+  /** Opens the file's folder on the server's own computer (only works when the app is used on that computer). */
+  reveal: (id: string) =>
+    sendJson<{ ok: true }>(`/api/attachments/${encodeURIComponent(id)}/reveal`, 'POST', {}, attachmentDeleteResponseSchema),
+  /** The file itself, for opening or downloading. */
+  fileUrl: (id: string, download = false) => `/api/attachments/${encodeURIComponent(id)}${download ? '?download=1' : ''}`,
+  /**
+   * Uploads ONE file: the request body is the file (streamed to the server's disk), so a big video works.
+   * XMLHttpRequest, not fetch, because only it reports upload progress.
+   */
+  upload: (
+    target: { lot: string } | { project: string },
+    file: File,
+    opts: { note?: string; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+  ) =>
+    new Promise<AttachmentDto>((resolve, reject) => {
+      const params = new URLSearchParams('lot' in target ? { lot: target.lot } : { project: target.project });
+      if (opts.note?.trim()) params.set('note', opts.note.trim());
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/attachments?${params.toString()}`);
+      xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+      if (file.type) xhr.setRequestHeader('x-file-type', file.type);
+      xhr.setRequestHeader('content-type', 'application/octet-stream');
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) opts.onProgress?.(e.loaded / e.total);
+      };
+      xhr.onerror = () => reject(new ApiRequestError(0, 'The upload could not reach the server. Check your connection and try again.'));
+      xhr.onabort = () => reject(new ApiRequestError(0, 'Upload cancelled.'));
+      xhr.onload = () => {
+        let body: unknown = null;
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {
+          /* not JSON */
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const parsed = attachmentUploadResponseSchema.safeParse(body);
+          if (parsed.success) return resolve(parsed.data.attachment);
+          return reject(new ApiRequestError(500, 'The server answered in an unexpected way.'));
+        }
+        reject(new ApiRequestError(xhr.status, (body as { error?: string } | null)?.error ?? `Upload failed with ${xhr.status}`));
+      };
+      opts.signal?.addEventListener('abort', () => xhr.abort());
+      xhr.send(file);
+    }),
+};
+
+function qsOf(params: Record<string, string>): string {
+  const s = new URLSearchParams(params).toString();
+  return s ? `?${s}` : '';
+}

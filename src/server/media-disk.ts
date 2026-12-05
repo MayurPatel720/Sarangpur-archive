@@ -24,7 +24,7 @@ export async function storageDriver(): Promise<'disk' | 'cloudinary'> {
 /** The folder new photos are written to; 503 when the disk driver has none. */
 async function currentRoot(): Promise<string> {
   const { root } = await getStorageConfig();
-  if (!root) throw new HttpError(503, "Photo storage isn't configured: choose the photo folder in Admin → Settings → Photo storage");
+  if (!root) throw new HttpError(503, "Storage isn't configured: choose the storage folder in Admin → Settings → Storage");
   return resolve(root);
 }
 

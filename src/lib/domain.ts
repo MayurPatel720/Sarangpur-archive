@@ -231,6 +231,8 @@ export const ACTIVITY_KINDS = [
   'lot_image_deleted',
   'item_status_changed',
   'document_stage_changed',
+  'attachment_added',
+  'attachment_removed',
 ] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
@@ -283,6 +285,8 @@ export const ACTIVITY_SEVERITY: Record<ActivityKind, Severity> = {
   lot_image_deleted: 'warning',
   item_status_changed: 'warning',
   document_stage_changed: 'info',
+  attachment_added: 'info',
+  attachment_removed: 'warning',
 };
 
 /**

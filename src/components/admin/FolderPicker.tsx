@@ -11,7 +11,7 @@ import { ErrorState, Skeleton } from '@/components/ui/primitives';
 import { IconChevronLeft, IconChevronRight } from '@/components/ui/icons';
 
 /**
- * Browse the folders of THIS server and pick one (used for the photo folder). Starts where the field already points, lists
+ * Browse the folders of THIS server and pick one (used for the storage folder). Starts where the field already points, lists
  * the folders inside (names only), lets the admin go up, type a path (e.g. a network path) or use a quick pick, and
  * returns the chosen path with "Use this folder". Nothing is created or changed here.
  */
@@ -21,7 +21,7 @@ export function FolderPicker({
   onClose,
   browse = adminApi.browseFolder,
   scope = 'admin',
-  title = 'Choose the photo folder',
+  title = 'Choose the storage folder',
 }: {
   start: string;
   onPick: (path: string) => void;
@@ -81,8 +81,8 @@ export function FolderPicker({
             className={`m-0 rounded-[6px] border px-3 py-2 text-[12.5px] leading-relaxed ${data.server.hosted ? 'border-danger-line bg-danger-bg text-danger' : 'border-line bg-accent-soft text-ink'}`}
           >
             {data.server.hosted
-              ? 'This app is running on a cloud host, so these are the cloud host’s folders, not your PC or your file server. A photo folder can’t be used here: choose Cloud storage, or run the app on your own server.'
-              : `These are the folders of the server this app runs on: ${data.server.name} (${data.server.os}). A website cannot open folders on your own PC. Run the app on the Windows server that holds the photos to browse its drives.`}
+              ? 'This app is running on a cloud host, so these are the cloud host’s folders, not your PC or your file server. A storage folder can’t be used here: choose Cloud storage, or run the app on your own server.'
+              : `These are the folders of the server this app runs on: ${data.server.name} (${data.server.os}). A website cannot open folders on your own PC. Run the app on the Windows server that holds the files to browse its drives.`}
           </p>
         ) : null}
 

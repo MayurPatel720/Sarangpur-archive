@@ -211,7 +211,7 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
   const browse = async () => {
     setPicking(true);
     try {
-      const r = await adminApi.pickFolder({ title: 'Choose the photo folder', start: photoRoot });
+      const r = await adminApi.pickFolder({ title: 'Choose the storage folder', start: photoRoot });
       if (r.status === 'picked') {
         setPhotoRoot(r.path);
         folderTest.reset();
@@ -309,12 +309,12 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
         </div>
       </Section>
 
-      {/* --------------------------------------------------------------- photo storage */}
-      <Section title="Photo Storage" description="Where photos of items, lots, projects and tasks are saved. Photos already saved stay where they are and keep showing.">
+      {/* --------------------------------------------------------------- storage */}
+      <Section title="Storage" description="Where the app saves its files: photos of items, lots, projects and tasks, and attachments. Attachments are always saved in the own-server folder (never in Cloud storage). Files already saved stay where they are and keep showing.">
         <div className="flex flex-col gap-1.5">
           <Row
             id="photoStorageDriver"
-            label="Save Photos In"
+            label="Save Files In"
             hint={
               onCloudHost
                 ? 'This online copy always uses Cloud storage.'
@@ -346,7 +346,7 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
 
         {onCloudHost ? (
           <Notice tone="info">
-            You are using the online copy of the app, which runs on a cloud host. It cannot see folders on your PC or file server, so it always saves photos to Cloud storage.
+            You are using the online copy of the app, which runs on a cloud host. It cannot see folders on your PC or file server, so it always saves photos to Cloud storage (attachments need the own server, so they are off here).
             {initial.photoStorageHostOverride
               ? ' A folder is saved for your own server or PC, and it is used there, but ignored here.'
               : ''}{' '}
@@ -354,7 +354,7 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
           </Notice>
         ) : (
           <Notice tone="info">
-            Photo settings are shared by every copy of the app that uses this database. The online copy ignores a folder choice and keeps using Cloud storage.
+            Storage settings are shared by every copy of the app that uses this database. The online copy ignores a folder choice and keeps using Cloud storage.
           </Notice>
         )}
 
@@ -362,7 +362,7 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
           <div className="flex flex-col gap-3">
             <Row
               id="photoStorageRoot"
-              label="Photo Folder"
+              label="Storage Folder"
               hint={
                 <>
                   A folder on this server, or a network path such as <span className="font-mono">\\server\share\photos</span>. The app needs permission to read and
@@ -411,11 +411,11 @@ function SettingsFields({ initial, onSaved, onConflict }: { initial: Initial; on
         ) : null}
         {initial.photoStorageLegacyRoots.length > 0 ? (
           <Notice tone="info">
-            Earlier folders are still read, so older photos keep showing: <span className="font-mono">{initial.photoStorageLegacyRoots.join('  ·  ')}</span>
+            Earlier folders are still read, so older files keep showing: <span className="font-mono">{initial.photoStorageLegacyRoots.join('  ·  ')}</span>
           </Notice>
         ) : null}
         {photoChanged ? (
-          <Notice tone="warn">Only new photos go to the new place. Photos already saved stay where they are, and the old location keeps being read.</Notice>
+          <Notice tone="warn">Only new files go to the new place. Files already saved stay where they are, and the old location keeps being read.</Notice>
         ) : null}
       </Section>
 

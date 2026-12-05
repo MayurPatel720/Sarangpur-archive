@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (!parsed.success) {
     return Response.json({ error: 'Invalid query.', issues: parsed.error.issues }, { status: 400 });
   }
-  return handleQuery(itemDispositionListSchema, () => listItemDispositions(parsed.data), {
+  return handleQuery(itemDispositionListSchema, (ctx) => listItemDispositions(parsed.data, ctx!), {
     permission: parsed.data.kind === 'return' ? 'returns:view' : 'discards:view',
   });
 }

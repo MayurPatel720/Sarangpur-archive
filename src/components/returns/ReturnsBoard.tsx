@@ -6,12 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { returnsApi } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { FORMAT_LABELS, type Format } from '@/lib/domain';
-import { date, dateTime, todayIso } from '@/lib/format';
+import { date, dateTime, dateTime12, todayIso } from '@/lib/format';
 import { useMe } from '@/hooks/useCan';
 import { Badge, ErrorState, Panel, Skeleton } from '@/components/ui/primitives';
 import { TextInput } from '@/components/ui/Form';
 import { Pagination, totalPagesOf } from '@/components/ui/Pagination';
 import { ReturnDialog } from '@/components/returns/ReturnDialog';
+import { ReturnTicket } from '@/components/returns/ReturnTicket';
 import type { ReturnCard, ReturnedRow, ReturnsSummary } from '@/types/returns';
 
 /**
@@ -130,12 +131,15 @@ function ReturnCardView({ card, canRecord, onRecord }: { card: ReturnCard; canRe
   );
 }
 
-function ReturnedRowView({ row }: { row: ReturnedRow }) {
+const ROW_GRID = 'grid grid-cols-1 md:grid-cols-[150px_minmax(0,1fr)_minmax(0,1.3fr)_150px_110px] gap-x-4';
+
+function ReturnedRowView({ row, onOpen }: { row: ReturnedRow; onOpen: () => void }) {
   const r = row.recipient;
   return (
-    <li className="grid grid-cols-1 md:grid-cols-[130px_minmax(0,1fr)_minmax(0,1.3fr)_170px] gap-x-4 gap-y-1.5 px-3.5 md:px-4 py-3 border-b border-line-row last:border-b-0 min-w-0">
+    <li className={`${ROW_GRID} gap-y-1.5 px-3.5 md:px-4 py-3 border-b border-line-row last:border-b-0 min-w-0 items-start hover:bg-surface-sunken`}>
       <div className="text-[12.5px] text-ink-2">
         <div className="font-semibold text-ink">{row.returnedAt ? date(row.returnedAt) : '—'}</div>
+        {row.returnedAt && row.timeKnown ? <div className="tabular-nums text-ink-2">{dateTime12(row.returnedAt).split(', ')[1]}</div> : null}
         {row.byName ? <div className="text-[11.5px] text-ink-3">by {row.byName}</div> : null}
       </div>
       <div className="min-w-0">
@@ -145,7 +149,7 @@ function ReturnedRowView({ row }: { row: ReturnedRow }) {
         <div className="text-[12px] text-ink-3 truncate">{row.ownerName || '—'}</div>
         <div className="text-[12px] text-ink-2">
           {row.scope === 'lot' ? 'Whole lot' : `${row.count} ${row.count === 1 ? 'item' : 'items'}`}
-          {row.itemCodes.length > 0 ? <span className="font-mono text-[11px] text-ink-3"> · {row.itemCodes.slice(0, 3).join(', ')}{row.count > 3 ? '…' : ''}</span> : null}
+          {row.itemCodes.length > 0 ? <span className="font-mono text-[11px] text-ink-3"> · {row.itemCodes.slice(0, 2).join(', ')}{row.count > 2 ? '…' : ''}</span> : null}
         </div>
       </div>
       <div className="min-w-0 text-[12.5px]">
@@ -175,6 +179,17 @@ function ReturnedRowView({ row }: { row: ReturnedRow }) {
         {row.trackingReference ? <div className="text-[11.5px] text-ink-3 truncate">Ref: {row.trackingReference}</div> : null}
         {row.notes ? <div className="text-[11.5px] text-ink-3 line-clamp-2">{row.notes}</div> : null}
       </div>
+      <div className="md:text-right">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-haspopup="dialog"
+          aria-label={`View return ticket for ${row.lotReference}`}
+          className="h-8 cursor-pointer rounded-[6px] border border-line-strong bg-surface px-3 text-[12.5px] font-semibold text-ink-2 hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          View ticket
+        </button>
+      </div>
     </li>
   );
 }
@@ -188,6 +203,7 @@ export function ReturnsBoard() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [recording, setRecording] = useState<ReturnCard | null>(null);
+  const [ticket, setTicket] = useState<ReturnedRow | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -272,15 +288,16 @@ export function ReturnsBoard() {
         </Panel>
       ) : (
         <Panel>
-          <div className="hidden md:grid grid-cols-[130px_minmax(0,1fr)_minmax(0,1.3fr)_170px] gap-x-4 px-4 py-2 border-b border-line-soft text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-3">
+          <div className={`hidden md:grid ${ROW_GRID.replace('grid ', '')} px-4 py-2 border-b border-line-soft text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-3`}>
             <span>Returned</span>
             <span>Lot</span>
             <span>Received by</span>
             <span>How</span>
+            <span className="sr-only">Ticket</span>
           </div>
           <ul className="m-0 p-0 list-none">
             {data.returned.map((r) => (
-              <ReturnedRowView key={r.key} row={r} />
+              <ReturnedRowView key={r.key} row={r} onOpen={() => setTicket(r)} />
             ))}
           </ul>
         </Panel>
@@ -301,6 +318,7 @@ export function ReturnsBoard() {
         />
       ) : null}
 
+      {ticket ? <ReturnTicket row={ticket} onClose={() => setTicket(null)} /> : null}
       {recording ? <ReturnDialog card={recording} onClose={() => setRecording(null)} /> : null}
     </div>
   );

@@ -23,6 +23,7 @@ import {
   IconBox,
   IconDashboard,
   IconDatabase,
+  IconFileText,
   IconIntake,
   IconSettings,
   IconPlus,
@@ -48,6 +49,7 @@ const WORKFLOW_ITEMS = [
   { icon: IconCheckCircle, label: 'My to-do', href: '/todos', perm: 'task:view' },
   { icon: IconCheckCircle, label: 'Tasks', href: '/tasks', perm: 'task:view' },
   { icon: IconSettings, label: 'Machines', href: '/machines', perm: 'machine:view' },
+  { icon: IconFileText, label: 'Attachments', href: '/attachments', perm: 'lot:view' },
   { icon: IconAlertTriangle, label: 'Alerts', href: '/alerts', perm: null },
 ] as const;
 

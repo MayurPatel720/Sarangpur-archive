@@ -379,6 +379,10 @@ export const itemDispositionRowSchema = z.object({
   place: z.string().nullable(),
   lotId: z.string(),
   lotReference: z.string(),
+  /** photo / video / audio / documents / prasadi — which media the item is. */
+  format: z.string(),
+  /** What identifies the item when it has no title: name on tape / case, place, occasion, the decision remark. */
+  detail: z.string().nullable(),
   /** Digitize-first items can only be returned/discarded once their file is captured. */
   waitingForCapture: z.boolean(),
   decidedAt: z.string().nullable(),

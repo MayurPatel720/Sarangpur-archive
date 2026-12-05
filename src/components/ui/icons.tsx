@@ -240,6 +240,15 @@ export const IconFileVideo = (p: IconProps) => (
   </Icon>
 );
 
+export const IconFileText = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12l-5-5z" />
+    <path d="M14 2.5v5h5" />
+    <path d="M9 13h6" />
+    <path d="M9 17h6" />
+  </Icon>
+);
+
 export const IconFileAudio = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3" y="2.5" width="18" height="19" rx="2" />

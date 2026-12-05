@@ -580,7 +580,7 @@ export async function patchSettings(
   if (photoStorageDriver !== undefined || photoStorageRoot !== undefined) {
     // A cloud host cannot see your PC or file server, so the folder cannot be chosen (or checked) from there.
     if (describeServer().hosted) {
-      throw new HttpError(400, 'Photo storage can’t be changed from the online copy. Open Settings on your own server or PC (for example http://localhost:3000).');
+      throw new HttpError(400, 'Storage can’t be changed from the online copy. Open Settings on your own server or PC (for example http://localhost:3000).');
     }
     const before = effectiveStorage(await Setting.findOne({ key: 'global' }).lean());
     const nextDriver = photoStorageDriver ?? before.driver;

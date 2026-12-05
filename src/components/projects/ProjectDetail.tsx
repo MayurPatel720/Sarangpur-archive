@@ -22,6 +22,7 @@ import { ProjectTasksCard } from './ProjectTasksCard';
 import { ProjectProgressCard } from './ProjectProgressCard';
 import { ProjectPeopleCard } from './ProjectPeopleCard';
 import { ProjectActivityCard } from './ProjectActivityCard';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 
 function SectionSkeleton({ title, height = 'h-24' }: { title: string; height?: string }) {
   return (
@@ -150,6 +151,13 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
       ) : null}
 
       <ProjectPeopleCard people={project.referencePeople} />
+
+      <Panel>
+        <PanelHeader title="Attachments" />
+        <div className="p-3.5 md:p-4">
+          <AttachmentsPanel target={{ projectId }} />
+        </div>
+      </Panel>
 
       <ProjectProgressCard progress={progress} />
 

@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CellValueChangedEvent,
   ColDef,
+  FilterChangedEvent,
   ColGroupDef,
   GridApi,
   GridReadyEvent,
@@ -25,6 +26,7 @@ import { photoMediumUrl } from '@/lib/project-photos';
 import { cleanPath, loadBaseFolder, readDrop } from '@/lib/file-path';
 import { isDiscardCode } from '@/lib/item-code';
 import { LocateFolderDialog } from './LocateFolderDialog';
+import { LotFloatingFilter, type LotFilterContext } from './LotFloatingFilter';
 import type { GridItem, ItemsBulkSet } from '@/types/items';
 import { DeptHeader, GridHeader, type ColumnMenuInfo, type DeptHeaderParams, type GridHeaderParams, type SectionMenuInfo } from './GridHeader';
 
@@ -224,7 +226,8 @@ export function ItemFamilyGrid({
   columns,
   canDetails,
   canDecide,
-  canReorder,
+  canReorder: reorderAllowed,
+  filterRow = true,
   refLists,
   onOpenPhotos,
   onViewPhotos,
@@ -259,6 +262,8 @@ export function ItemFamilyGrid({
   canDetails: boolean;
   canDecide: boolean;
   canReorder: boolean;
+  /** Show the filter row under the headings (the Display menu's "Show the filter row"). Off: no filter boxes, and any filter is cleared. */
+  filterRow?: boolean;
   /** Every admin-managed list the dropdown columns read (Guru, Category, …). */
   refLists: RefLists;
   /** Open the item's photos to add / delete (Prasadi). */
@@ -303,6 +308,52 @@ export function ItemFamilyGrid({
   // that is what keeps every cell's text centred up and down in the taller rows.
   const gridTheme = useMemo(() => agGridTheme.withParams({ rowHeight: hasPhotoColumn ? PHOTO_ROW_PX : rowPx }), [hasPhotoColumn, rowPx]);
   const specById = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns]);
+
+  // Column filters (the filter row under the headings). While any is on, rows cannot be dragged: a reorder needs the whole list in view.
+  const apiRef = useRef<GridApi<GridItem> | null>(null);
+  const [filtersActive, setFiltersActive] = useState(false);
+  const [shownCount, setShownCount] = useState(rows.length);
+  const canReorder = reorderAllowed && !filtersActive;
+  const syncFilterState = (api: GridApi<GridItem>) => {
+    setFiltersActive(api.isAnyFilterPresent());
+    setShownCount(api.getDisplayedRowCount());
+  };
+  const defaultColDef = useMemo<ColDef<GridItem>>(
+    () => ({
+      sortable: false,
+      suppressMovable: false,
+      resizable: true,
+      // A filter row under every heading: type part of what is shown in that column (case does not matter).
+      filter: filterRow ? 'agTextColumnFilter' : false,
+      floatingFilter: filterRow,
+      // The same filter box as the Master Excel: "Filter…" for text, a dropdown for Yes / No, lists, status and photo.
+      floatingFilterComponent: LotFloatingFilter,
+      suppressFloatingFilterButton: true,
+      filterParams: { debounceMs: 150, filterOptions: ['contains', 'equals', 'blank'], maxNumConditions: 1 },
+      // Filter on the text the cell SHOWS (a Room label, Yes / No, a date), not on the value stored behind it.
+      filterValueGetter: (p) => {
+        if (!p.node) return '';
+        const kind = specById.get(p.column.getColId())?.kind;
+        if (kind === 'photo') return (p.data?.imageCount ?? 0) > 0 ? 'with photo' : 'no photo';
+        if (kind === 'status') {
+          const st = p.data ? itemStatus(p.data) : null;
+          return st ? ITEM_STATUS_LABELS[st] : '';
+        }
+        const text = p.api.getCellValue({ rowNode: p.node, colKey: p.column, useFormatter: true });
+        if (kind === 'docStage') return Number(text) === 2 ? 'done' : Number(text) === 1 ? 'current' : '';
+        return text === null || text === undefined ? '' : String(text);
+      },
+    }),
+    [specById, filterRow],
+  );
+  const filterContext = useMemo<LotFilterContext>(() => ({ specs: specById, refLists }), [specById, refLists]);
+  // Switching the filter row off also drops any filter that was typed.
+  useEffect(() => {
+    if (filterRow) return;
+    setFiltersActive(false);
+    setShownCount(rows.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterRow]);
 
   const columnDefs = useMemo<(ColDef<GridItem> | ColGroupDef<GridItem>)[]>(() => {
     const header = (spec: Spec): Partial<ColDef<GridItem>> => ({
@@ -729,6 +780,8 @@ export function ItemFamilyGrid({
       {
         colId: 'rowNo',
         headerName: '#',
+        filter: false,
+        floatingFilter: false,
         width: 78,
         pinned: 'left',
         suppressMovable: true,
@@ -778,12 +831,34 @@ export function ItemFamilyGrid({
   };
 
   return (
-    <div className="w-full min-h-[160px]" style={{ height }}>
+    // Full screen asks for "100%": the wrapper must then fill its parent, and the grid fill what the filter bar leaves.
+    <div className="flex w-full flex-col" style={height === '100%' ? { height: '100%' } : undefined}>
+      {filtersActive ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft bg-accent-soft px-3 py-1.5 text-[12.5px] text-ink-2">
+          <span>
+            Column filters are on: showing <span className="font-semibold tabular-nums text-ink">{shownCount}</span> of{' '}
+            <span className="font-semibold tabular-nums text-ink">{rows.length}</span> rows. Rows cannot be dragged while filtering.
+          </span>
+          <button
+            type="button"
+            onClick={() => apiRef.current?.setFilterModel(null)}
+            className="h-8 cursor-pointer rounded-[6px] border border-line-strong bg-surface px-3 text-[12.5px] font-semibold text-ink-2 hover:bg-surface-sunken"
+          >
+            Clear Filters
+          </button>
+        </div>
+      ) : null}
+    <div className={height === '100%' ? 'w-full min-h-[160px] flex-1' : 'w-full min-h-[160px]'} style={height === '100%' ? undefined : { height }}>
       <AgGridReact<GridItem>
+        // A new grid when the filter row is switched on or off, so the filter boxes appear or go away at once (and no filter is left behind).
+        key={filterRow ? 'filters-on' : 'filters-off'}
         theme={gridTheme}
+        context={filterContext}
         rowData={rows}
         columnDefs={columnDefs}
-        defaultColDef={{ sortable: false, suppressMovable: false, resizable: true }}
+        defaultColDef={defaultColDef}
+        onFilterChanged={(e: FilterChangedEvent<GridItem>) => syncFilterState(e.api)}
+        onRowDataUpdated={(e) => syncFilterState(e.api)}
         onColumnMoved={(e) => {
           // Dropped (not still dragging): remember the new order of the columns of this sheet.
           if (!e.finished || !e.api || e.source !== 'uiColumnMoved') return;
@@ -796,13 +871,17 @@ export function ItemFamilyGrid({
           if (mark) return mark === 'added' ? 'hist-row-added' : 'hist-row-removed';
           return p.data && isInactive(p.data) ? 'opacity-60' : undefined;
         }}
-        rowSelection={canDetails ? { mode: 'multiRow', checkboxes: true, headerCheckbox: true, enableClickSelection: false } : undefined}
+        rowSelection={canDetails ? { mode: 'multiRow', checkboxes: true, headerCheckbox: true, enableClickSelection: false, selectAll: 'filtered' } : undefined}
         selectionColumnDef={{ pinned: 'left', width: 44, lockPosition: 'left' }}
         rowDragManaged={canReorder}
         animateRows={canReorder}
         onRowDragEnd={onRowDragEnd}
-        onGridReady={(e: GridReadyEvent<GridItem>) => onApi(lineIndex, e.api)}
+        onGridReady={(e: GridReadyEvent<GridItem>) => {
+          apiRef.current = e.api;
+          onApi(lineIndex, e.api);
+        }}
         onGridPreDestroyed={() => {
+          apiRef.current = null;
           onApi(lineIndex, null);
           onSelectionChange(lineIndex, []);
         }}
@@ -816,6 +895,7 @@ export function ItemFamilyGrid({
         tooltipShowDelay={400}
         overlayNoRowsTemplate="<span>No items match this filter.</span>"
       />
+    </div>
     </div>
   );
 }

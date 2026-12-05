@@ -28,9 +28,10 @@ import { MasterEditCell, isMasterEditable } from '@/components/master/MasterEdit
 import { MasterDecisionCell } from '@/components/master/MasterDecisionCell';
 import { AddMasterColumnDialog } from '@/components/master/AddMasterColumnDialog';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ColumnFilterInput, YESNO_FILTER_OPTIONS } from '@/components/ui/ColumnFilterInput';
 import { useMe } from '@/hooks/useCan';
 import { ExportMenu, Menu, ViewsMenu, menuItem, toolbarButton } from '@/components/master/MasterMenus';
-import { MasterColumnsPanel, type PanelColumn } from './MasterColumnsPanel';
+import { ColumnsTree, type TreeColumn } from '@/components/ui/ColumnsTree';
 import { LayoutSection, MenuAction, MenuCheck, MenuDivider, MenuHeading, MenuRadio, MenuSub, SheetMenu, useSheetMenu } from '@/components/ui/SheetMenu';
 
 /**
@@ -50,8 +51,6 @@ const SELECT_W = 40;
 const NUM_W = 52;
 const SORTABLE = new Set(MASTER_SORTABLE_IDS);
 
-const inputCls =
-  'h-7 w-full min-w-0 rounded-[4px] border border-line bg-surface px-1.5 text-[12px] text-ink placeholder:text-ink-4';
 
 /** True on phone-width screens (below 640px). */
 function usePhone() {
@@ -85,52 +84,15 @@ function FilterCell({
   if (filter.type === 'select' && !Array.isArray(filter.options) && typeof filter.options === 'object') {
     return <ListFilterSelect list={filter.options.list} value={value} onChange={onChange} label={label} />;
   }
-  if (filter.type === 'text') {
-    return (
-      <input
-        className={inputCls}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Filter…"
-        name={`filter-${filter.param}`}
-        autoComplete="off"
-        aria-label={`Filter ${label}`}
-      />
-    );
-  }
-  const opts =
-    filter.type === 'yesno'
-      ? [
-          { value: 'yes', label: 'Yes' },
-          { value: 'no', label: 'No' },
-          { value: 'blank', label: 'Blank' },
-        ]
-      : options;
-  return (
-    <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} aria-label={`Filter ${label}`}>
-      <option value="">All</option>
-      {opts.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
+  const name = `filter-${filter.param}`;
+  if (filter.type === 'text') return <ColumnFilterInput type="text" value={value} onChange={onChange} label={label} name={name} />;
+  return <ColumnFilterInput type="select" value={value} onChange={onChange} options={filter.type === 'yesno' ? YESNO_FILTER_OPTIONS : options} label={label} name={name} />;
 }
 
 /** A filter whose options are an admin-managed list (Guru, Category, Room …). */
 function ListFilterSelect({ list, value, onChange, label }: { list: string; value: string; onChange: (v: string) => void; label: string }) {
   const q = useReferenceList(list);
-  return (
-    <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} aria-label={`Filter ${label}`}>
-      <option value="">All</option>
-      {(q.data?.items ?? []).map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
+  return <ColumnFilterInput type="select" value={value} onChange={onChange} options={q.data?.items ?? []} label={label} name={`filter-${list}`} />;
 }
 
 function download(blob: Blob, name: string) {
@@ -495,7 +457,7 @@ export function MasterExcel() {
   /** The Columns button's dropdown: one list grouped by department, columns lots added included (see MasterColumnsPanel). */
   const columnsPanel = (close: () => void) => {
     const addedLot = new Set(view.lotCols.map((l) => l.trim().toLowerCase()));
-    const panelColumns: PanelColumn[] = [
+    const panelColumns: TreeColumn[] = [
       ...viewCols.map((c) => ({
         id: c.id,
         label: c.label,
@@ -510,7 +472,7 @@ export function MasterExcel() {
     ];
     const groups = BANDS.filter((bd) => panelColumns.some((c) => c.group === bd.id)).map((bd) => ({ id: bd.id as string, label: bd.label }));
     return (
-      <MasterColumnsPanel
+      <ColumnsTree
         columns={panelColumns}
         groups={groups}
         onToggle={(id, on) => {

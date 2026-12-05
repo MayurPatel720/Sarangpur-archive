@@ -10,7 +10,7 @@ export { ArchiveLot, type ArchiveLotDoc } from './ArchiveLot';
 export { LotItem, type LotItemDoc } from './LotItem';
 export { ActivityLog, type ActivityLogDoc } from './ActivityLog';
 export { FileIndex, type FileIndexDoc } from './FileIndex';
-export { Attachment, type AttachmentDoc, ATTACHMENT_KINDS, type AttachmentKind } from './Attachment';
+export { Attachment, type AttachmentDoc } from './Attachment';
 export { Setting, type SettingDoc } from './Setting';
 export {
   MlsOutbox,

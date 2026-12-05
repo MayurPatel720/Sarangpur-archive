@@ -48,17 +48,19 @@ import { LinkedLotsSection } from './LinkedLotsSection';
 import { LotAssigneeSelect, LotProjectBar } from './LotProjectBar';
 import { DocumentStageBar } from './DocumentStageBar';
 import { LotPhotosCard } from './LotPhotosCard';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 
 type LotDetail = LotDetailResponse['lot'];
 
 /** Deep-linkable tabs; `?tab=` survives refresh. Legacy `?tab=intake` / `?tab=workflow` fall back to overview. */
-const TAB_IDS = ['items', 'overview', 'record', 'activity'] as const;
+const TAB_IDS = ['items', 'overview', 'record', 'attachments', 'activity'] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 const TAB_LABELS: Record<TabId, string> = {
   overview: 'Overview',
   record: 'Full record',
   items: 'Items',
+  attachments: 'Attachments',
   activity: 'Activity',
 };
 
@@ -1138,6 +1140,10 @@ function LotDetailInner({ lotId }: { lotId: string }) {
 
       <TabPanel id="items" active={tab === 'items'}>
         <ItemsGrid lotId={lot.id} lotReference={lot.lotReference} />
+      </TabPanel>
+
+      <TabPanel id="attachments" active={tab === 'attachments'}>
+        <AttachmentsPanel target={{ lotId: lot.id }} />
       </TabPanel>
 
       <TabPanel id="activity" active={tab === 'activity'}>

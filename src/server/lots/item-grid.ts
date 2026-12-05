@@ -7,7 +7,7 @@ import { formatDateRange, isoDayToDmy, parseDateRange } from '@/lib/date-range';
 import { itemResultOf, type ItemAnswers, type Tri } from '@/lib/item-decision';
 import { appliesToFormat, BUILTIN_COLUMNS, PRASADI_FORMAT } from '@/lib/item-columns';
 import { nextCheckDate } from '@/lib/recheck';
-import type { ActivityKind } from '@/lib/domain';
+import { FORMATS, type ActivityKind } from '@/lib/domain';
 import { ArchiveLot } from '@/models/ArchiveLot';
 import { LotItem, type LotItemDoc } from '@/models/LotItem';
 import { MasterColumn } from '@/models/MasterColumn';
@@ -756,9 +756,11 @@ export async function syncLotStage(lotId: string, ctx: MutationContext): Promise
 
 /* ------------------------------------------- item return / discard queues */
 
-export async function listItemDispositions(query: ItemDispositionQuery): Promise<ItemDispositionList> {
+export async function listItemDispositions(query: ItemDispositionQuery, ctx: MutationContext): Promise<ItemDispositionList> {
   await connectToDatabase();
-  const filter = { 'decision.disposition': query.kind, dispositionStatus: query.status };
+  // Only the media formats the user's role holds (like the Returns board), not every format in the archive.
+  const formats = FORMATS.filter((f) => can(ctx.grants, `format:${f}` as never));
+  const filter = { 'decision.disposition': query.kind, dispositionStatus: query.status, format: { $in: formats } };
   const skip = (query.page - 1) * query.pageSize;
   const [docs, total] = await Promise.all([
     LotItem.find(filter)
@@ -768,16 +770,24 @@ export async function listItemDispositions(query: ItemDispositionQuery): Promise
       .lean(),
     LotItem.countDocuments(filter),
   ]);
+  // The lot reference is copied onto an item only when its lot is finalised, so most queued items do not have it yet: read it from the lots (one query).
+  const lotIds = [...new Set((docs as ItemLean[]).map((d) => String(d.lot)))].map((id) => new Types.ObjectId(id));
+  const lots = lotIds.length ? await ArchiveLot.find({ _id: { $in: lotIds } }).select('lotReference').lean() : [];
+  const lotRefOf = new Map(lots.map((l) => [String(l._id), l.lotReference as string]));
   return {
     rows: (docs as ItemLean[]).map((d) => {
-      const dec = (d.decision ?? {}) as { decidedAt?: Date | null; digital?: boolean | null; redigital?: boolean | null };
+      const dec = (d.decision ?? {}) as { decidedAt?: Date | null; digital?: boolean | null; redigital?: boolean | null; remark?: string | null };
+      const x = d as unknown as { nameOnTape?: string | null; nameOnCase?: string | null; event?: string | null; format?: string | null };
+      const detail = [d.place, x.nameOnTape, x.nameOnCase, x.event, dec.remark].filter((v): v is string => Boolean(v && String(v).trim()));
       const digitizeFirst = dec.digital === true || dec.redigital === true;
       return {
         id: String(d._id),
         code: d.code,
         place: d.place ?? null,
         lotId: String(d.lot),
-        lotReference: d.lotReference ?? '',
+        lotReference: lotRefOf.get(String(d.lot)) ?? d.lotReference ?? '',
+        format: x.format ?? '',
+        detail: detail.length ? [...new Set(detail)].slice(0, 3).join(' · ') : null,
         waitingForCapture: digitizeFirst && !d.digitized,
         decidedAt: dec.decidedAt ? new Date(dec.decidedAt).toISOString() : null,
         doneAt: d.dispositionDoneAt ? new Date(d.dispositionDoneAt).toISOString() : null,

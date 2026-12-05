@@ -154,6 +154,7 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
       _id: { lot: Types.ObjectId; batch: string };
       n: number;
       codes: string[];
+      items: { code: string; name?: string | null }[];
       doneAt: Date;
       by: string | null;
       info: { recipientName?: string; recipientEmail?: string; recipientPhone?: string; recipientPlace?: string; method?: string; trackingReference?: string; notes?: string };
@@ -168,6 +169,7 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
           },
           n: { $sum: 1 },
           codes: { $push: '$code' },
+          items: { $push: { code: '$code', name: '$name' } },
           doneAt: { $max: '$dispositionDoneAt' },
           by: { $first: '$dispositionDoneByName' },
           info: { $first: '$returnInfo' },
@@ -182,6 +184,20 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
     ? await ArchiveLot.find({ _id: { $in: batchLotIds }, format: { $in: formats } }).select('lotReference owner format').lean()
     : [];
   const batchLotById = new Map(batchLots.map((l) => [String(l._id), l]));
+
+  // A whole-lot return lists the lot's items too (the items are not tied to the handover, so this is the lot's list).
+  const wholeReturnedIds = returnedLots.map((l) => l._id);
+  const lotItemRows = wholeReturnedIds.length
+    ? await LotItem.find({ lot: { $in: wholeReturnedIds } }).sort({ lineIndex: 1, sortOrder: 1, groupNo: 1, itemNo: 1 }).select('lot code name').limit(3000).lean()
+    : [];
+  const itemsOfLot = new Map<string, { code: string; name: string | null }[]>();
+  for (const it of lotItemRows) {
+    const list = itemsOfLot.get(String(it.lot)) ?? [];
+    if (list.length < 300) list.push({ code: it.code, name: it.name ?? null });
+    itemsOfLot.set(String(it.lot), list);
+  }
+  /** Older returns stored the day at a fixed noon (no milliseconds); real handover times carry milliseconds. */
+  const timeKnownOf = (d: unknown) => (d ? new Date(d as Date).getMilliseconds() !== 0 : false);
 
   const recipientOf = (r: { name?: string | null; email?: string | null; phone?: string | null; place?: string | null } | null | undefined) =>
     r?.name ? { name: r.name, email: r.email ?? null, phone: r.phone ?? null, place: r.place ?? null } : null;
@@ -202,7 +218,9 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
         trackingReference: lot.return?.trackingReference ?? null,
         notes: lot.return?.notes ?? null,
         returnedAt: iso(lot.return?.returnedAt),
+        timeKnown: timeKnownOf(lot.return?.returnedAt),
         byName: null,
+        items: itemsOfLot.get(String(lot._id)) ?? [],
       };
     }),
     ...doneBatches.flatMap((b): ReturnedRow[] => {
@@ -227,7 +245,9 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
           trackingReference: b.info?.trackingReference ?? null,
           notes: b.info?.notes ?? null,
           returnedAt: iso(b.doneAt),
+          timeKnown: timeKnownOf(b.doneAt),
           byName: b.by ?? null,
+          items: b.items.map((i) => ({ code: i.code, name: i.name ?? null })),
         },
       ];
     }),
