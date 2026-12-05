@@ -75,6 +75,16 @@ export function ReturnSection({ lot, onChanged }: { lot: DetailLot; onChanged: (
           <Definition label="Method">{lot.ops.returnMethod ?? dash}</Definition>
         </div>
 
+        {lot.ops.itemHandovers.returned + lot.ops.itemHandovers.toReturn + lot.ops.itemHandovers.discarded + lot.ops.itemHandovers.toDiscard > 0 ? (
+          <p className="m-0 text-[12.5px] text-ink-2">
+            Single items: {lot.ops.itemHandovers.returned} returned
+            {lot.ops.itemHandovers.lastRecipient
+              ? ` (last to ${lot.ops.itemHandovers.lastRecipient}${lot.ops.itemHandovers.lastMethod ? ` · ${lot.ops.itemHandovers.lastMethod}` : ''}${lot.ops.itemHandovers.lastReturnedAt ? ` · ${date(lot.ops.itemHandovers.lastReturnedAt)}` : ''})`
+              : ''}
+            , {lot.ops.itemHandovers.toReturn} waiting to return, {lot.ops.itemHandovers.discarded} discarded, {lot.ops.itemHandovers.toDiscard} waiting to discard.
+          </p>
+        ) : null}
+
         {canManage ? (
           <div className="flex flex-col gap-3 border-t border-line pt-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

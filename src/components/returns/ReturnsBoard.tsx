@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { returnsApi } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { FORMAT_LABELS, type Format } from '@/lib/domain';
-import { date, dateTime, dateTime12, todayIso } from '@/lib/format';
+import { date, dateTime, dateTime12, prettyEnum, todayIso } from '@/lib/format';
 import { useMe } from '@/hooks/useCan';
 import { Badge, ErrorState, Panel, Skeleton } from '@/components/ui/primitives';
 import { TextInput } from '@/components/ui/Form';
@@ -89,6 +89,18 @@ function ReturnCardView({ card, canRecord, onRecord }: { card: ReturnCard; canRe
           {card.dueAt ? <span>Due {date(card.dueAt)}</span> : null}
           {card.assigneeName ? <span>Lot owner in archive: {card.assigneeName}</span> : null}
         </div>
+        {card.discardConflict > 0 ? (
+          <p className="m-0 text-[12px] text-warn">
+            {card.discardConflict} {card.discardConflict === 1 ? 'item is' : 'items are'} marked to be discarded, but the owner asked for the material back.
+          </p>
+        ) : null}
+        {card.intake.senderRemarks || card.intake.conditionNotes || card.intake.rightsType ? (
+          <div className="flex flex-col gap-0.5 text-[12px] text-ink-3">
+            {card.intake.senderRemarks ? <span>Sender said: {card.intake.senderRemarks}</span> : null}
+            {card.intake.conditionNotes ? <span>Condition at intake: {card.intake.conditionNotes}</span> : null}
+            {card.intake.rightsType ? <span>Rights: {prettyEnum(card.intake.rightsType)}{card.intake.rightsNotes ? ` · ${card.intake.rightsNotes}` : ''}</span> : null}
+          </div>
+        ) : null}
         {card.waitingCount > 0 ? (
           <p className="m-0 text-[12px] text-warn">
             {card.waitingCount} {card.waitingCount === 1 ? 'item needs' : 'items need'} digitalizing before the originals can go back.

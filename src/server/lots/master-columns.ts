@@ -75,6 +75,15 @@ export interface LotDetails {
   locationReceiver?: { name?: string | null; phone?: string | null } | null;
   originSource?: string | null;
   dateReceived?: Date | null;
+  reasonForSending?: string | null;
+  senderRemarks?: string | null;
+  conditionNotes?: string | null;
+  photoDate?: string | null;
+  photoLocation?: string | null;
+  photoEvent?: string | null;
+  peopleInPhoto?: string | null;
+  rights?: { type?: string | null; notes?: string | null } | null;
+  return?: { requested?: boolean; format?: string | null; dueAt?: Date | null } | null;
 }
 
 export function lotDetailText(lot: LotDetails, source: LotSource): string {
@@ -103,6 +112,30 @@ export function lotDetailText(lot: LotDetails, source: LotSource): string {
       return lot.locationReceiver?.name ?? '';
     case 'receiverPhone':
       return lot.locationReceiver?.phone ?? '';
+    case 'reasonForSending':
+      return lot.reasonForSending ?? '';
+    case 'senderRemarks':
+      return lot.senderRemarks ?? '';
+    case 'conditionNotes':
+      return lot.conditionNotes ?? '';
+    case 'photoDate':
+      return lot.photoDate ?? '';
+    case 'photoLocation':
+      return lot.photoLocation ?? '';
+    case 'photoEvent':
+      return lot.photoEvent ?? '';
+    case 'peopleInPhoto':
+      return lot.peopleInPhoto ?? '';
+    case 'rightsType':
+      return (lot.rights?.type ?? '').replace(/_/g, ' ');
+    case 'rightsNotes':
+      return lot.rights?.notes ?? '';
+    case 'returnRequested':
+      return lot.return?.requested ? 'Yes' : 'No';
+    case 'returnFormat':
+      return lot.return?.format && lot.return.format !== 'none' ? lot.return.format : '';
+    case 'returnDueAt':
+      return lot.return?.dueAt ? isoDayToDmy(new Date(lot.return.dueAt).toISOString().slice(0, 10)) : '';
   }
 }
 

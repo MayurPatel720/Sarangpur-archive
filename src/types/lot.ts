@@ -400,6 +400,16 @@ const lotDetailSchema = z.object({
     returnedAt: z.string().nullable(),
     returnHandledByName: z.string().nullable(),
     returnMethod: z.string().nullable(),
+    /** Single items handed back or discarded while the lot is still open. */
+    itemHandovers: z.object({
+      returned: z.number(),
+      toReturn: z.number(),
+      discarded: z.number(),
+      toDiscard: z.number(),
+      lastReturnedAt: z.string().nullable(),
+      lastRecipient: z.string().nullable(),
+      lastMethod: z.string().nullable(),
+    }),
     discardReason: z.string().nullable(),
     discardedByName: z.string().nullable(),
     discardedAt: z.string().nullable(),

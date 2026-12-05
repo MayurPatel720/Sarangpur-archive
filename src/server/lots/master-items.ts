@@ -255,7 +255,7 @@ export async function listMasterItems(query: MasterQuery, ctx: MutationContext):
   // ---- the page's lots, projects and duplicate back-links (one query each)
   const lotIds = [...new Set(items.map((i) => String(i.lot)))].map((id) => new Types.ObjectId(id));
   const lots = await ArchiveLot.find({ _id: { $in: lotIds } })
-    .select('lotReference stage format dataType mediaSubtype mediaLines syncProjectId projectIds assigneeName owner pointsOfContact facilitator locationReceiver originSource dateReceived customColumns')
+    .select('lotReference stage format dataType mediaSubtype mediaLines syncProjectId projectIds assigneeName owner pointsOfContact facilitator locationReceiver originSource dateReceived reasonForSending senderRemarks conditionNotes photoDate photoLocation photoEvent peopleInPhoto rights return customColumns')
     .lean();
   const lotById = new Map(lots.map((l) => [String(l._id), l]));
   const projectIds = [...new Set(lots.flatMap((l) => (l.syncProjectId ? [l.syncProjectId] : (l.projectIds ?? []).slice(0, 1))).map(String))];

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { date, dateTime12 } from '@/lib/format';
+import { date, dateTime12, prettyEnum } from '@/lib/format';
 import type { ReturnedRow } from '@/types/returns';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -135,6 +135,18 @@ export function ReturnTicket({ row, onClose }: { row: ReturnedRow; onClose: () =
               <Field label="Notes">{row.notes ? <span className="whitespace-pre-wrap">{row.notes}</span> : <span className="text-ink-4">—</span>}</Field>
             </div>
           </dl>
+
+          {row.intake.senderRemarks || row.intake.conditionNotes || row.intake.rightsType || row.requestedFormat ? (
+            <>
+              <h3 className="m-0 mb-2 mt-5 text-[12px] font-semibold uppercase tracking-[0.04em] text-ink-3">From the intake</h3>
+              <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                {row.requestedFormat ? <Field label="Owner asked for">{prettyEnum(row.requestedFormat)}</Field> : null}
+                {row.intake.rightsType ? <Field label="Rights">{prettyEnum(row.intake.rightsType)}{row.intake.rightsNotes ? ` · ${row.intake.rightsNotes}` : ''}</Field> : null}
+                {row.intake.senderRemarks ? <div className="sm:col-span-2"><Field label="Sender remarks"><span className="whitespace-pre-wrap">{row.intake.senderRemarks}</span></Field></div> : null}
+                {row.intake.conditionNotes ? <div className="sm:col-span-2"><Field label="Condition at intake"><span className="whitespace-pre-wrap">{row.intake.conditionNotes}</span></Field></div> : null}
+              </dl>
+            </>
+          ) : null}
 
           {/* What */}
           <h3 className="m-0 mb-2 mt-5 text-[12px] font-semibold uppercase tracking-[0.04em] text-ink-3">

@@ -426,6 +426,15 @@ export async function getLotDetail(lotId: string): Promise<LotDetailResponse> {
     ]);
   const stageEnteredByName = stageTrail[0]?.actorName ?? null;
 
+  // Single items handed back / discarded while the lot is still open (the lot's own return fields stay for whole-lot returns).
+  const handoverRows = await LotItem.aggregate<{ _id: { disp: string; status: string }; n: number; last: Date | null; who: string | null; how: string | null }>([
+    { $match: { lot: doc._id, 'decision.disposition': { $in: ['return', 'discard'] } } },
+    { $sort: { dispositionDoneAt: -1 } },
+    { $group: { _id: { disp: '$decision.disposition', status: { $ifNull: ['$dispositionStatus', 'pending'] } }, n: { $sum: 1 }, last: { $first: '$dispositionDoneAt' }, who: { $first: '$returnInfo.recipientName' }, how: { $first: '$returnInfo.method' } } },
+  ]);
+  const handoverCount = (disp: string, status: string) => handoverRows.find((r) => r._id.disp === disp && r._id.status === status)?.n ?? 0;
+  const lastReturn = handoverRows.find((r) => r._id.disp === 'return' && r._id.status === 'done');
+
   const c = counts[0] ?? { total: 0, selected: 0, digitized: 0, tagged: 0, duplicates: 0 };
   const lineStats = lineStatRows
     .map((s) => ({
@@ -603,6 +612,15 @@ export async function getLotDetail(lotId: string): Promise<LotDetailResponse> {
         returnedAt: doc.return?.returnedAt ? new Date(doc.return.returnedAt).toISOString() : null,
         returnHandledByName: userName(doc.return?.handledBy),
         returnMethod: doc.return?.method ?? null,
+        itemHandovers: {
+          returned: handoverCount('return', 'done'),
+          toReturn: handoverCount('return', 'pending'),
+          discarded: handoverCount('discard', 'done'),
+          toDiscard: handoverCount('discard', 'pending'),
+          lastReturnedAt: lastReturn?.last ? new Date(lastReturn.last).toISOString() : null,
+          lastRecipient: lastReturn?.who ?? null,
+          lastMethod: lastReturn?.how ?? null,
+        },
         discardReason: doc.discard?.reason ?? null,
         discardedByName: userName(doc.discard?.discardedBy),
         discardedAt: doc.discard?.discardedAt ? new Date(doc.discard.discardedAt).toISOString() : null,

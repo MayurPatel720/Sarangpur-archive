@@ -24,6 +24,18 @@ export const LOT_SOURCES = [
   { id: 'facilitatorPhone', label: 'Facilitator phone' },
   { id: 'receiverName', label: 'Receiver name' },
   { id: 'receiverPhone', label: 'Receiver phone' },
+  { id: 'reasonForSending', label: 'Reason for sending' },
+  { id: 'senderRemarks', label: 'Sender remarks' },
+  { id: 'conditionNotes', label: 'Condition notes (intake)' },
+  { id: 'photoDate', label: 'Photo date (intake)' },
+  { id: 'photoLocation', label: 'Photo location (intake)' },
+  { id: 'photoEvent', label: 'Photo event (intake)' },
+  { id: 'peopleInPhoto', label: 'People in photo (intake)' },
+  { id: 'rightsType', label: 'Rights' },
+  { id: 'rightsNotes', label: 'Rights notes' },
+  { id: 'returnRequested', label: 'Return requested' },
+  { id: 'returnFormat', label: 'Return format asked' },
+  { id: 'returnDueAt', label: 'Return due date' },
 ] as const;
 export type LotSource = (typeof LOT_SOURCES)[number]['id'];
 export const LOT_SOURCE_IDS = LOT_SOURCES.map((s) => s.id) as [LotSource, ...LotSource[]];

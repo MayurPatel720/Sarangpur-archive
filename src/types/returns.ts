@@ -29,6 +29,15 @@ export type ReturnContact = z.infer<typeof returnContactSchema>;
 
 /* ------------------------------------------------------------------- to return */
 
+/** What the intake recorded that matters when material goes back. */
+export const returnIntakeSchema = z.object({
+  senderRemarks: z.string().nullable(),
+  conditionNotes: z.string().nullable(),
+  rightsType: z.string().nullable(),
+  rightsNotes: z.string().nullable(),
+});
+export type ReturnIntake = z.output<typeof returnIntakeSchema>;
+
 export const returnItemSchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -61,6 +70,9 @@ export const returnCardSchema = z.object({
   durationText: z.string().nullable(),
   assigneeName: z.string().nullable(),
   contacts: z.array(returnContactSchema),
+  intake: returnIntakeSchema,
+  /** Items of this lot marked to be discarded although the owner asked for the material back. */
+  discardConflict: z.number(),
 });
 export type ReturnCard = z.output<typeof returnCardSchema>;
 
@@ -85,6 +97,8 @@ export const returnedRowSchema = z.object({
   byName: z.string().nullable(),
   /** Every item that went back in this handover (a whole-lot return lists the lot's items, at most 300). */
   items: z.array(z.object({ code: z.string(), name: z.string().nullable() })),
+  intake: returnIntakeSchema,
+  requestedFormat: z.string().nullable(),
 });
 export type ReturnedRow = z.output<typeof returnedRowSchema>;
 

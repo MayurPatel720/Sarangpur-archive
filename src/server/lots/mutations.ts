@@ -4,6 +4,7 @@ import { HttpError } from '@/lib/api';
 import type { MutationContext } from '@/lib/api';
 import { ArchiveLot, type ArchiveLotDoc } from '@/models/ArchiveLot';
 import { LotItem } from '@/models/LotItem';
+import { parseDateRange } from '@/lib/date-range';
 import { ActivityLog } from '@/models/ActivityLog';
 import { can } from '@/server/permissions';
 import { withAudit, auditActor } from '@/server/audit';
@@ -241,6 +242,18 @@ export async function insertLotInSession(
   for (let i = 0; i < docs.length; i += 2000) {
     await LotItem.insertMany(docs.slice(i, i + 2000), { session });
   }
+
+  // What the intake already said about the photos (when, where, which event, who) is the starting point for every item, so nobody retypes it.
+  const seed: Record<string, unknown> = {};
+  if (body.photoLocation?.trim()) seed.place = body.photoLocation.trim();
+  if (body.photoEvent?.trim()) seed.event = body.photoEvent.trim();
+  if (body.peopleInPhoto?.trim()) seed.people = body.peopleInPhoto.trim();
+  const when = body.photoDate?.trim() ? parseDateRange(body.photoDate.trim()) : null;
+  if (when?.ok) {
+    seed.dateFrom = new Date(`${when.from}T00:00:00.000Z`);
+    seed.dateTo = new Date(`${when.to}T00:00:00.000Z`);
+  }
+  if (Object.keys(seed).length > 0) await LotItem.updateMany({ lot: lot!._id }, { $set: seed }, { session });
 
   // usageCount for open-list values the lot will never change again.
   for (let i = 0; i < lines.length; i += 1) {

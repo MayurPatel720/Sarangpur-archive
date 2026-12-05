@@ -53,8 +53,12 @@ interface LotLite {
   facilitator?: { name: string; phone?: string | null; email?: string | null; address?: string | null } | null;
   locationReceiver?: { name: string; phone?: string | null; email?: string | null; address?: string | null } | null;
   assigneeName?: string | null;
+  senderRemarks?: string | null;
+  conditionNotes?: string | null;
+  rights?: { type?: string | null; notes?: string | null } | null;
   stageEnteredAt?: Date;
   return?: {
+    requested?: boolean;
     status?: string;
     format?: string;
     durationText?: string | null;
@@ -68,7 +72,14 @@ interface LotLite {
 }
 
 const LOT_FIELDS =
-  'lotReference namingCode format quantity owner pointsOfContact facilitator locationReceiver assigneeName stageEnteredAt return';
+  'lotReference namingCode format quantity owner pointsOfContact facilitator locationReceiver assigneeName senderRemarks conditionNotes rights stageEnteredAt return';
+
+const intakeOf = (lot: LotLite) => ({
+  senderRemarks: lot.senderRemarks ?? null,
+  conditionNotes: lot.conditionNotes ?? null,
+  rightsType: lot.rights?.type ?? null,
+  rightsNotes: lot.rights?.notes ?? null,
+});
 
 function contactsOf(lot: LotLite): ReturnContact[] {
   const out: ReturnContact[] = [];
@@ -108,7 +119,14 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
   const needsDigital = (it: { digitized?: boolean; decision?: { digital?: boolean | null; redigital?: boolean | null } | null }) =>
     (it.decision?.digital === true || it.decision?.redigital === true) && !it.digitized;
 
-  const cards: ReturnCard[] = [...wholeLots, ...extraLots].map((l) => {
+  const allCardLots = [...wholeLots, ...extraLots];
+  const discardRows = await LotItem.aggregate<{ _id: Types.ObjectId; n: number }>([
+    { $match: { lot: { $in: allCardLots.map((l) => l._id) }, 'decision.disposition': 'discard' } },
+    { $group: { _id: '$lot', n: { $sum: 1 } } },
+  ]);
+  const discardByLot = new Map(discardRows.map((r) => [String(r._id), r.n]));
+
+  const cards: ReturnCard[] = allCardLots.map((l) => {
     const lot = l as unknown as LotLite;
     const whole = wholeIds.has(String(lot._id));
     const its = itemsByLot.get(String(lot._id)) ?? [];
@@ -139,6 +157,8 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
       durationText: lot.return?.durationText ?? null,
       assigneeName: lot.assigneeName ?? null,
       contacts: contactsOf(lot),
+      intake: intakeOf(lot),
+      discardConflict: lot.return?.requested === true ? (discardByLot.get(String(lot._id)) ?? 0) : 0,
     };
   });
 
@@ -181,7 +201,7 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
   ]);
   const batchLotIds = [...new Set(doneBatches.map((b) => String(b._id.lot)))].map((id) => new Types.ObjectId(id));
   const batchLots = batchLotIds.length
-    ? await ArchiveLot.find({ _id: { $in: batchLotIds }, format: { $in: formats } }).select('lotReference owner format').lean()
+    ? await ArchiveLot.find({ _id: { $in: batchLotIds }, format: { $in: formats } }).select('lotReference owner format senderRemarks conditionNotes rights return').lean()
     : [];
   const batchLotById = new Map(batchLots.map((l) => [String(l._id), l]));
 
@@ -221,6 +241,8 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
         timeKnown: timeKnownOf(lot.return?.returnedAt),
         byName: null,
         items: itemsOfLot.get(String(lot._id)) ?? [],
+        intake: intakeOf(lot),
+        requestedFormat: lot.return?.format && lot.return.format !== 'none' ? lot.return.format : null,
       };
     }),
     ...doneBatches.flatMap((b): ReturnedRow[] => {
@@ -248,6 +270,8 @@ export async function listReturns(query: ReturnsQuery, ctx: MutationContext): Pr
           timeKnown: timeKnownOf(b.doneAt),
           byName: b.by ?? null,
           items: b.items.map((i) => ({ code: i.code, name: i.name ?? null })),
+          intake: intakeOf(lot as unknown as LotLite),
+          requestedFormat: (lot as unknown as LotLite).return?.format && (lot as unknown as LotLite).return?.format !== 'none' ? (lot as unknown as LotLite).return!.format! : null,
         },
       ];
     }),
